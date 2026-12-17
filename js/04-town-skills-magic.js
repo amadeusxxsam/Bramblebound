@@ -1,6 +1,6 @@
 'use strict';
 
-const atlas6=imageOf('assets/images/atlas6.webp'),music6=[null,null]
+const atlas6=imageOf('images/atlas6.webp'),music6=[null,null]
 if(atlas6?.src)document.documentElement.style?.setProperty("--atlas6","url("+atlas6.src+")")
 function play6(battle){
  music6.forEach((a,i)=>{if(!a)return;if(!S.volume||i!==+battle)a.pause();else a.play().catch(()=>toast('Select a supported audio file'))})
@@ -113,7 +113,7 @@ function pose6(a){
 }
 
 // Offline music. Keep the files byte-for-byte and unlock on the first gesture.
-const score7=['assets/audio/where-the-lanterns-glow.mp3','assets/audio/the-beetles-gambit.mp3']
+const score7=['audio/where-the-lanterns-glow.mp3','audio/the-beetles-gambit.mp3']
 let unlocked7=false
 function audio7(){
  if(unlocked7||typeof Audio==='undefined')return
@@ -252,7 +252,7 @@ function drawMagic7(u){
 function sun7(n){return `<i class="rune" style="width:${n}px;height:${n}px;background-position:0 100%"></i>`}
 
 // CodeManu's 100 px RGBA flipbooks. Frame limits exclude empty trailing cells.
-const reels8=[null,...["assets/effects/fx01.png", "assets/effects/fx02.png", "assets/effects/fx03.png", "assets/effects/fx04.png", "assets/effects/fx05.png", "assets/effects/fx06.png", "assets/effects/fx07.png", "assets/effects/fx08.png", "assets/effects/fx09.png", "assets/effects/fx10.png", "assets/effects/fx11.png", "assets/effects/fx12.png", "assets/effects/fx13.png", "assets/effects/fx14.png", "assets/effects/fx15.png", "assets/effects/fx16.png", "assets/effects/fx17.png", "assets/effects/fx18.png", "assets/effects/fx19.png", "assets/effects/fx20.png"].map(imageOf)]
+const reels8=[null,...["effects/fx01.png", "effects/fx02.png", "effects/fx03.png", "effects/fx04.png", "effects/fx05.png", "effects/fx06.png", "effects/fx07.png", "effects/fx08.png", "effects/fx09.png", "effects/fx10.png", "effects/fx11.png", "effects/fx12.png", "effects/fx13.png", "effects/fx14.png", "effects/fx15.png", "effects/fx16.png", "effects/fx17.png", "effects/fx18.png", "effects/fx19.png", "effects/fx20.png"].map(imageOf)]
 const ends8=[0,75,61,61,73,41,46,61,61,61,31,61,61,61,61,121,61,91,61,86,61]
 const uses8=['','Chain spark','Double tap','Frost','Volley','Arcane hit','Fireball','Meteor','Shield','Meteor trail','Dash impact','Burn','Hailstorm','Gravity','Blink','Quake pulse','Sunburst','Venom','Veil','Ice spires','Healing']
 function draw8(c,id,x,y,size,t){

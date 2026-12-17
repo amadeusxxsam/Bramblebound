@@ -1,6 +1,6 @@
 'use strict';
 
-const fauna=imageOf('assets/images/fauna.webp')
+const fauna=imageOf('images/fauna.webp')
 const species=[
  ['Briarhorn',18,62,468,391,'Shell armor',6,4],
  ['Sporewick',510,18,483,443,'Poison spores',7,6],

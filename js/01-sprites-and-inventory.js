@@ -1,9 +1,9 @@
 'use strict';
 const sprites={},spriteKeys=["visor2", "hand11", "wing10f1", "bracelet1", "ring10", "wing11f6", "locks2", "wing10f3", "wing-10f6", "shut0", "face1", "glove10", "hand10", "wing11f7", "neck1", "wing10", "foot-10", "wing-11f7", "ring-11", "wing-11f2", "wing11f3", "wing-10f7", "wing-11f5", "ring-10", "wing10f7", "foot10", "foot11", "neck0", "wing-11f4", "shield1", "wing11f8", "wing11f4", "shut1", "wing-10f3", "domino1", "shut2", "tunic0", "wing-10f8", "wing10f2", "wing-11f8", "wing-10f1", "hand-10", "wing-10f5", "base1", "wing-11", "wing11f1", "wing-10f2", "visor1", "tunic1", "shield0", "wing10f8", "boot-10", "boot11", "glove-10", "glove-11", "bracelet0", "wing-11f3", "boot10", "wing10f5", "domino2", "ring11", "wing11", "wing-11f1", "wing11f5", "wing10f4", "base0", "boot-11", "wing-10f4", "locks1", "wing10f6", "visor0", "locks0", "face2", "foot-11", "wing11f2", "wing-11f6", "hand-11", "wing-10", "face0", "glove11", "domino0"],tintCache=new Map()
 function imageOf(url){if(typeof Image==='undefined')return null;let im=new Image();im.src=url;return im}
-const lootArt=imageOf('assets/images/relics.webp'),terrainArt=imageOf('assets/images/terrain.webp')
+const lootArt=imageOf('images/relics.webp'),terrainArt=imageOf('images/terrain.webp')
 function getComputedArt(){return typeof getComputedStyle==='undefined'?'':getComputedStyle(document.documentElement).getPropertyValue('--relics').trim().replace(/^url\(["']?|["']?\)$/g,'')}
-for(let n of spriteKeys)sprites[n]=imageOf('assets/sprites/'+n+'.webp')
+for(let n of spriteKeys)sprites[n]=imageOf('sprites/'+n+'.webp')
 let look=1,holding=true
 function ant(c,x,y,size,t,opt={}){
  if(opt.monster!==undefined)return petArt(c,x,y,size,t,opt);if(!sprites.face0?.naturalWidth)return

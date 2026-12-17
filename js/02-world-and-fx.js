@@ -40,7 +40,7 @@ function fieldShape(x,s){
  460+65*sin(d*5.1-1.1)-17*cos(d*16)][r]
  return clamp(h+18*sin(x*.017+s*.7)+9*cos(x*.029+s)+16*sin(x*.012+s)+6*sin(x*.04+s),353,536)
 }
-const decor=imageOf('assets/images/decor.webp')
+const decor=imageOf('images/decor.webp')
 function prop(n,x,y,w,flip=1){
  if(!decor?.naturalWidth)return
  let top=[0,394,814],height=[389,417,437],row=Math.floor(n/3)
@@ -203,7 +203,7 @@ function celebrate(t){
  }
 }
 
-const houses=imageOf('assets/images/houses.webp'),tiles=[[302,235,203,178,'Forge & Craft','workshop()'],[678,212,237,165,'Market','inventory(1)'],[1098,233,180,183,'Lookout','lookout()'],[215,456,235,218,'Skills','skills()'],[619,585,232,210,'Quests','quests()']]
+const houses=imageOf('images/houses.webp'),tiles=[[302,235,203,178,'Forge & Craft','workshop()'],[678,212,237,165,'Market','inventory(1)'],[1098,233,180,183,'Lookout','lookout()'],[215,456,235,218,'Skills','skills()'],[619,585,232,210,'Quests','quests()']]
 let litHouse=-1,hoverAt=0
 function town(){
  litHouse=-1
