@@ -99,7 +99,7 @@ function fgAnvil(){
  fgLeaf=clamp(fgLeaf,0,pages-1)
  const shown=list.slice(fgLeaf*per,fgLeaf*per+per)
  const tiles=seq(per).map(j=>{const uid=shown[j];if(uid===undefined)return '<span class="fg-tile blank"></span>';const x=item(uid),pct=Math.round((x.durPct??1)*100);return `<button class="fg-tile ${uid===rec5?'chosen':''} ${x.isBroken?'is-broken':''}" data-grade="${x.rar}" style="--j:${j}" onclick="setRec5(${uid})" title="${x.name}${x.u?' +'+x.u:''}">
-   ${x.isBroken?cleave(_fIco(x.id,64,'◆'),64,x.id):_fIco(x.id,66,'◆')}${x.u?fgPlus(x.u):''}${inUse(uid)?'<u title="Equipped">✓</u>':''}<small>${x.power}</small>${pct<100?`<s><i class="${x.isBroken?'is-broken':x.isWorn?'is-worn':''}" style="width:${pct}%"></i></s>`:''}</button>`}).join('')
+   ${x.isBroken?cleave(_fIco(x.id,64,'◆'),64,x.id):_fIco(x.id,66,'◆')}${x.u?fgPlus(x.u):''}${inUse(uid)?'<u title="Equipped">✓</u>':''}<small>${gearBadge(x)}</small>${pct<100?`<s><i class="${x.isBroken?'is-broken':x.isWorn?'is-worn':''}" style="width:${pct}%"></i></s>`:''}</button>`}).join('')
  return `<section class="fg-shelf"><div class="fg-shead"><h3>Your gear</h3><span class="fg-badge">${list.length}</span><input type="search" id="find5" class="fg-input" placeholder="Search" maxlength="30" oninput="fgSearch(this)">${fgInfo('gear')}</div>
    ${fgTabs(FG_TABS.gear,filter5,j=>`filterSmith(${j},query5,only5)`)}
    ${list.length?`<div class="fg-tiles ${fgLeafDir?'turn':''}" style="--d:${fgLeafDir}" onwheel="fgWheel(event,${pages})">${tiles}</div>`:'<p class="fg-empty">No gear matches. Clear the search or pick another tab.</p>'}
@@ -111,7 +111,7 @@ function fgAnvilStage(uid){
  const x=item(uid),cap=maxEnhanceRankForMastery(S.forgeMastery||0),aw=AWAKEN_SKILLS[x.awaken]
  return `<section class="fg-stage" style="--rim:${colors[x.rar]}">
   <h2>${x.name}${x.u?' +'+x.u:''}</h2>
-  <p class="fg-sub"><span>${titleOf(x)}</span><i></i><span>Power <b>${x.power}</b></span>${aw?`<i></i><span style="color:${aw.col}">${_fIco(aw.totemId,20)}${aw.name}</span>`:''}</p>
+  <p class="fg-sub"><span>${titleOf(x)}</span><i></i><span>${gearRows(x).map(([l,v])=>l+' <b>'+v+'</b>').join(' · ')}</span>${aw?`<i></i><span style="color:${aw.col}">${_fIco(aw.totemId,20)}${aw.name}</span>`:''}</p>
   <div class="fg-anvil"><span class="fg-ground"></span><img src="images/ui/forge/anvil_pedestal.png?v=atlas156" alt=""><span class="fg-haze"></span>${fgSeat(x.id,x.isBroken?'broken':'')}</div>
   <div class="fg-hud"><div class="hud-rank" data-rank="${x.u>=12?3:x.u>=8?2:x.u>=4?1:0}" title="Rank ${x.u} of 12"><b>+${x.u}</b></div><div class="hud-main">${fgRanks(x.u,cap)}
   ${fgDurability(x,getRepairCost(uid))}</div></div>${fgInfo('stage')}
@@ -132,14 +132,14 @@ function fgBench(uid){
  let title='',body='',cta=''
  const me=(badge='')=>fgCell(x.id,x.rar,74,badge)
  if(op5===0){
-  const risk=x.u>=5&&x.u!==8&&x.u<12,max=x.u>=12,capped=!max&&x.u>=cap,ward=getMat('ward_scroll'),pct=chance(x)
+  const shards=S.shards||0,sure=sureUp&&shards>=10,risk=!sure&&x.u>=5&&x.u!==8&&x.u<12,max=x.u>=12,capped=!max&&x.u>=cap,ward=getMat('ward_scroll'),pct=sure?100:chance(x)
   if(max){title='Mastered';body=`<div class="fg-solo">${me(fgPlus(12))}</div><p class="fg-say">This piece has reached +12, the highest rank there is.</p>`}
   else{
    title=`Enhance to +${x.u+1}`
-   body=fgShift(fgFace('Now',me(fgPlus(x.u)),fgStat('Power',x.power)),capped?`<span class="fg-odds lock">${_fIco('prof_forge_mastery',62)}</span>`:fgGauge(pct),fgFace('After',me(fgPlus(x.u+1)),fgStat('Power',x.power+(x.slot?1:3),'+'+(x.slot?1:3)),'after'))
-    +`<div class="fg-rows">${x.tier>=2?fgRow('Durability',x.maxDur,x.maxDur+10,'+10'):''}${capped||pct>=100?'':`<p class="fg-row ${risk&&!guard?'warn':''}"><span>If it fails</span><b>${risk&&!guard?'Drops to +'+(x.u-1):'Stays at +'+x.u}</b></p>`}</div>`
+   body=fgShift(fgFace('Now',me(fgPlus(x.u)),fgGainStats(x,{u:x.u+1})),capped?`<span class="fg-odds lock">${_fIco('prof_forge_mastery',62)}</span>`:fgGauge(pct),fgFace('After',me(fgPlus(x.u+1)),fgGainStats(x,{u:x.u+1},true),'after'))
+    +`<div class="fg-rows">${x.tier>=2&&!(shards&&risk)?fgRow('Durability',x.maxDur,x.maxDur+10,'+10'):''}${capped||pct>=100?'':`<p class="fg-row ${risk&&!guard?'warn':''}"><span>If it fails</span><b>${risk&&!guard?'Drops to +'+(x.u-1):'Stays at +'+x.u}</b></p>`}</div>`
    if(capped)body+=`<p class="fg-say">Ranks above +${cap} need Forging Mastery ${mastery+1}. It costs 2 skill points; you have ${S.sp||0}.</p>`
-   else body+=`<div class="fg-costs">${fgWell(st.id,st.qty,48,true)}</div>${risk?`<label class="fg-ward ${guard?'on':''}">${_fIco('ward_scroll',30)}<span><b>Keep the rank if it fails</b><small>${ward?`Uses 1 Ward Scroll, you have ${ward}`:'Uses 3 gems, no Ward Scroll left'}</small></span><input type="checkbox" ${guard?'checked':''} onchange="guard=this.checked;renderSmith()"></label>`:''}`
+   else body+=`<div class="fg-costs">${fgWell(st.id,st.qty,shards?38:48,true)}</div><div class="${shards?'fg-duo':''}">${risk?`<label class="fg-ward ${guard?'on':''}">${_fIco('ward_scroll',30)}<span><b>${shards?'Keep the rank':'Keep the rank if it fails'}</b><small>${shards?ward?`1 of ${ward} scrolls`:'3 gems':ward?`Uses 1 Ward Scroll, you have ${ward}`:'Uses 3 gems, no Ward Scroll left'}</small></span><input type="checkbox" ${guard?'checked':''} onchange="guard=this.checked;renderSmith()"></label>`:''}${shards&&(pct<100||sure)?`<label class="fg-ward fg-mirror ${sure?'on':''} ${shards<10?'few':''}">${_fIco('ui_mirror_shard',30)}<span><b>No failure</b><small>${shards<10?`${shards} of 10 shards`:`10 of ${shards} shards`}</small></span><input type="checkbox" ${sure?'checked':''} ${shards<10?'disabled':''} onchange="sureUp=this.checked;guard=false;renderSmith()"></label>`:''}</div>`
    cta=capped?fgBtn(`Learn Mastery ${mastery+1}`,'learnForgeMastery()','brass',(S.sp||0)<2):fgBtn(`Enhance ${fgGold(st.gold)}`,'applyUpgrade3b()','ember',!hasMats({[st.id]:st.qty,gold:st.gold})||(guard&&risk&&!ward&&S.d<3))
   }
  }else if(op5===1){
@@ -151,7 +151,7 @@ function fgBench(uid){
  }else if(op5===2){
   const locked=!S.socketUnlocked,full=(x.gem||0)>=3
   title='Gem sockets'
-  body=`<div class="fg-gems">${seq(3).map(j=>`<figure>${fgSocket(j<(x.gem||0)?'lit':locked?'shut':j===(x.gem||0)?'next':'open')}<figcaption>${j<(x.gem||0)?'Gem set':locked?'Locked':j===(x.gem||0)?'Next':'Empty'}</figcaption></figure>`).join('')}</div>${locked||full?`<p class="fg-say">${locked?'Sockets open later in your journey on the World Map.':'All three sockets are filled.'}</p>`:`<div class="fg-rows">${fgRow('Power',x.power,x.power+4,'+4')}${x.slot?'':fgRow('Critical damage','+'+(x.gem||0)*4+'%','+'+((x.gem||0)+1)*4+'%','+4%')}</div><div class="fg-costs">${fgWell('gems',5,48,true)}</div>`}`
+  body=`<div class="fg-gems">${seq(3).map(j=>`<figure>${fgSocket(j<(x.gem||0)?'lit':locked?'shut':j===(x.gem||0)?'next':'open')}<figcaption>${j<(x.gem||0)?'Gem set':locked?'Locked':j===(x.gem||0)?'Next':'Empty'}</figcaption></figure>`).join('')}</div>${locked||full?`<p class="fg-say">${locked?'Sockets open later in your journey on the World Map.':'All three sockets are filled.'}</p>`:`<div class="fg-rows">${fgGainList(x,{gem:(x.gem||0)+1}).map(r=>fgRow(r.name,r.now+r.pct,r.next+r.pct,'+'+(r.next-r.now)+r.pct)).join('')}</div><div class="fg-costs">${fgWell('gems',5,48,true)}</div>`}`
   if(!locked&&!full)cta=fgBtn('Set a gem','applyUpgrade3b()','ember',S.d<5)
  }else if(op5===3){
   const r=x.ref||0,best=r>=REFINE_MAX,arm=kind==='reinforce',edge=EDGED_WEAPONS.includes(x.subType)
@@ -159,17 +159,17 @@ function fgBench(uid){
   if(!kind)body=`<div class="fg-solo">${me(r?fgPlus(r,'edge'):'')}</div><p class="fg-say">Only weapons and armor can be refined.</p><p class="fg-say soft">Jewelry, masks, wings, totems and quivers have no edge to sharpen and no plate to strengthen.</p>`
   else{
    body=`<div class="fg-solo">${me(r?fgPlus(r,'edge'):'')}<div class="fg-scale">${seq(REFINE_MAX).map(j=>`<i class="${j<r?'lit':''}" style="--h:${j*1.4}"><b>${j+1}</b></i>`).join('')}</div></div>
-   <div class="fg-rows">${arm?fgRow('Defense now','+'+r)+fgRow('Health now','+'+r*REINFORCE_HP):fgRow('Bonus power now','+'+r)+fgRow('Critical damage now','+'+r+'%')}${best?'':fgRow('New roll','+1 to +'+REFINE_MAX)}${r&&!best?`<p class="fg-row ${r>3?'warn':''}"><span>Chance to beat +${r}</span><b>${Math.round((REFINE_MAX-r)/REFINE_MAX*100)}%</b></p>`:''}</div>
+   <div class="fg-rows">${arm?fgRow('Defense now','+'+r)+fgRow('Health now','+'+r*REINFORCE_HP):fgRow('Attack now','+'+r)+fgRow('Critical damage now','+'+r+'%')}${best?'':fgRow('New roll','+1 to +'+REFINE_MAX)}${r&&!best?`<p class="fg-row ${r>3?'warn':''}"><span>Chance to beat +${r}</span><b>${Math.round((REFINE_MAX-r)/REFINE_MAX*100)}%</b></p>`:''}</div>
    ${best?'<p class="fg-say">No roll can beat this one.</p>':`${r?'<p class="fg-say soft">A new roll replaces the old one, even if it is lower.</p>':''}<div class="fg-costs two">${Object.entries(steel).map(([k,v])=>fgWell(k,v,44,true)).join('')}</div>`}`
    cta=best?fgBtn('Already at its best','','ember',true):fgBtn(arm?'Reinforce':'Refine','applyUpgrade3b()','ember',!hasMats(steel))
   } }else if(op5===4){
   title=x.ench?'Enchanted':'Enchant'
   body=x.ench?`<div class="fg-solo">${me()}</div><p class="fg-say">This piece carries its enchantment for good.</p>`
-   :fgShift(fgFace('Now',me(),fgStat('Power',x.power)),`<span class="fg-odds lock">${_fIco('runic_dust',62)}</span>`,fgFace('After',me(fgPlus(0,'star')),fgStat('Power',x.power+5,'+5'),'after'))+`<div class="fg-rows">${x.slot?'':fgRow('Critical damage','+0%','+8%','+8%')}</div><p class="fg-say">An enchantment never wears off.</p><div class="fg-costs">${fgWell('gems',10,48,true)}</div>`
+   :fgShift(fgFace('Now',me(),fgGainStats(x,{ench:1})),`<span class="fg-odds lock">${_fIco('runic_dust',62)}</span>`,fgFace('After',me(fgPlus(0,'star')),fgGainStats(x,{ench:1},true),'after'))+`<div class="fg-rows"></div><p class="fg-say">An enchantment never wears off.</p><div class="fg-costs">${fgWell('gems',10,48,true)}</div>`
   if(!x.ench)cta=fgBtn('Enchant','applyUpgrade3b()','ember',S.d<10)
  }else{
   title=nxt?'Evolve':'Final form'
-  if(nxt){const y=item(nxt.cid);body=fgShift(fgFace('Now',me(),fgStat('Base power',x.basePower)),`<span class="fg-odds lock">${_fIco('astral_prism',62)}</span>`,fgFace('After',fgCell(nxt.id,y.rar,74),fgStat('Base power',nxt.basePower),'after'))+`<div class="fg-rows"><p class="fg-row"><span>New piece</span><b style="color:${colors[y.rar]}">${nxt.name}</b></p>${fgRow('Rarity',titleOf(y))}</div><p class="fg-say">You keep both pieces.</p><div class="fg-costs two">${fgWell('ironwood_ore',20,44,true)}${fgWell('boss_shard',3,44,true)}</div>`}
+  if(nxt){const y=item(nxt.cid),cmp=gearCompare(x,y);body=fgShift(fgFace('Now',me(),cmp.now),`<span class="fg-odds lock">${_fIco('astral_prism',62)}</span>`,fgFace('After',fgCell(nxt.id,y.rar,74),cmp.next,'after'))+`<div class="fg-rows"><p class="fg-row"><span>New piece</span><b style="color:${colors[y.rar]}">${nxt.name}</b></p>${fgRow('Rarity',titleOf(y))}</div><p class="fg-say">You keep both pieces.</p><div class="fg-costs two">${fgWell('ironwood_ore',20,44,true)}${fgWell('boss_shard',3,44,true)}</div>`}
   else body=`<div class="fg-solo">${me()}</div><p class="fg-say">No higher tier of this piece exists.</p>`
   if(nxt)cta=fgBtn('Evolve','applyUpgrade3b()','ember',S.o<20||S.fr<3)
  }
@@ -205,12 +205,12 @@ function fgMedal(k,have,need,size=62){
 const BK_DRAFT=`<svg class="bk-draft" viewBox="0 0 220 200" aria-hidden="true"><g fill="none" stroke="#7d5228"><circle cx="110" cy="100" r="92" stroke-opacity=".5" stroke-width="1.4"/><circle cx="110" cy="100" r="86" stroke-opacity=".28"/><circle cx="110" cy="100" r="58" stroke-opacity=".28" stroke-dasharray="4 5"/><circle cx="110" cy="100" r="89" stroke-opacity=".5" stroke-width="5" pathLength="180" stroke-dasharray=".5 4.5"/><path d="M4 100H216M110 0V200M45 35 175 165M175 35 45 165" stroke-opacity=".2"/><path d="M8 26V8H26M194 8h18V26M212 174v18H194M26 192H8V174" stroke-opacity=".6" stroke-width="1.6"/></g></svg>`
 
 function fgPages(cid){
- const x=item(cid),rec=getGearRecipe(cid),bp=hasBlueprint(x.id),p=fgProf(rec.prof),lv=fgProfLv(rec.prof),eq=S.eq[x.slot]>=0?item(S.eq[x.slot]):null,diff=eq?x.power-eq.power:0,ing=Object.entries(rec.inputs)
+ const x=item(cid),rec=getGearRecipe(cid),bp=hasBlueprint(x.id),p=fgProf(rec.prof),lv=fgProfLv(rec.prof),eq=S.eq[x.slot]>=0?item(S.eq[x.slot]):null,sk=gearKey(x),own=itemBonuses(x)[sk],diff=eq?own-itemBonuses(eq)[sk]:0,ing=Object.entries(rec.inputs)
  const trait=(x.effect||'').toLowerCase()===x.subType?'':(x.effect||'').replace(/ · /g,', '),every=!x.classes?.length||x.classes.length>=CLASSES.length
  const left=`<h2 style="color:${INK[x.rar]}">${x.name}</h2><p class="bk-tier"><span>${titleOf(x)} ${x.slot?slots()[x.slot].toLowerCase():x.subType||'weapon'}</span></p>
   <div class="bk-draw ${bp?'':'locked'}">${BK_DRAFT}<span class="bk-item" data-out>${fgArt(x.id,150)}</span></div>
   <p class="bk-effect">${trait||'No special trait'}</p>
-  <div class="bk-stats"><p><small>Power</small><b>${x.power}</b><i class="${diff>=0?'up':'down'}">${eq?diff?(diff>0?'+':'−')+Math.abs(diff)+'':'No change':'New slot'}</i></p><p><small>Level</small><b class="${S.lv>=x.reqLv?'':'down'}">${x.reqLv}</b></p><p><small>For</small><b class="who ${!every&&x.classes.length>2?'sm':''}">${every?'Every class':x.classes.map(c=>CLASSES[c].name).join('<br>')}</b></p></div>`
+  <div class="bk-stats"><p><small>${FG_STAT_NAMES[sk]}</small><b>${own}${gearPct(sk)}</b><i class="${diff>=0?'up':'down'}">${eq?diff?(diff>0?'+':'−')+Math.abs(diff)+'':'No change':'New slot'}</i></p><p><small>Level</small><b class="${S.lv>=x.reqLv?'':'down'}">${x.reqLv}</b></p><p><small>For</small><b class="who ${!every&&x.classes.length>2?'sm':''}">${every?'Every class':x.classes.map(c=>CLASSES[c].name).join('<br>')}</b></p></div>`
  const right=`<h3>Ingredients</h3><div class="bk-ings n${ing.length}">${ing.map(([k,n])=>`<button class="bk-ing" onclick="${fgSource(k)}" title="${MAT_BY_ID[k]?.source||''}">${fgMedal(k,getMat(k),n,ing.length>4?48:62)}<b>${MAT_BY_ID[k]?.name||k}</b></button>`).join('')}</div>
   <div class="bk-reqs"><button class="bk-req ${lv>=rec.reqRank?'':'short'}" onclick="fgGuide('crafts')" title="${p.name} rank ${rec.reqRank} needed, yours is ${lv}">${_fIco('prof_'+rec.prof,40)}<span><b>${p.name}</b><span class="rq-pips" style="--pcol:${p.col}">${seq(5).map(j=>`<i class="${j<lv?'lit':''} ${j<rec.reqRank?'need':''}"></i>`).join('')}</span><small>${lv>=rec.reqRank?'Rank '+rec.reqRank+' met':'Needs rank '+rec.reqRank}</small></span></button>
   <div class="bk-req ${S.g>=rec.gold?'':'short'}">${_fIco('ui_gold_coin',38)}<span><b class="sum">${rec.gold.toLocaleString('en')}</b><small>${S.g>=rec.gold?'Gold':(rec.gold-S.g).toLocaleString('en')+' short'}</small></span></div></div>`
@@ -341,13 +341,36 @@ function renderSmith(){
  fgTurn=0;fgLeafDir=0;renderSmith.view=view;renderSmith.pick=[rec5,op5,arrowSel5,refSel5,focus5].join('/');renderSmith.tab=shop5
 }
 
+// the stats an enhancement changes, as they are (step 0) or one rank up (step 1)
+const FG_STAT_NAMES={atk:'Attack',def:'Defense',hp:'Health',agi:'Agility',sta:'Stamina',cc:'Crit chance',cd:'Crit damage'}
+// A piece is described by what it gives you, never by one abstract number
+const GEAR_ABBR={atk:'ATK',def:'DEF',hp:'HP',agi:'AGI',sta:'STA',cc:'CRIT',cd:'CDMG'}
+const gearKey=x=>Object.keys(enhanceStats(x))[0]||'atk'
+const gearPct=k=>k==='cc'||k==='cd'?'%':''
+const gearRows=x=>{const b=itemBonuses(x);return Object.keys(FG_STAT_NAMES).filter(k=>b[k]).map(k=>[FG_STAT_NAMES[k],b[k]+gearPct(k)])}
+const gearText=x=>gearRows(x).map(r=>r.join(' ')).join(' · ')
+const gearBadge=x=>GEAR_ABBR[gearKey(x)]+' '+itemBonuses(x)[gearKey(x)]
+// Two pieces side by side, listing every stat either of them has
+function gearCompare(x,y){
+ const a=itemBonuses(x),b=itemBonuses(y),keys=Object.keys(FG_STAT_NAMES).filter(k=>a[k]||b[k]),d=k=>b[k]-a[k]
+ return {now:keys.map(k=>fgStat(FG_STAT_NAMES[k],a[k]+gearPct(k))).join(''),next:keys.map(k=>fgStat(FG_STAT_NAMES[k],b[k]+gearPct(k),d(k)?(d(k)>0?'+':'−')+Math.abs(d(k)):undefined)).join('')}
+}
+// change says what the work adds, for example {u:x.u+1} or {ench:1}
+function fgGainList(x,change){
+ const next={...x,...change}
+ if(!x.slot){next.power=x.power+((next.u||0)-(x.u||0))*3+((next.gem||0)-(x.gem||0))*4+(next.ench&&!x.ench?5:0)}
+ const a=itemBonuses(x),b=itemBonuses(next)
+ return Object.keys(FG_STAT_NAMES).filter(k=>a[k]!==b[k]).map(k=>({name:FG_STAT_NAMES[k],now:a[k],next:b[k],pct:k==='cc'||k==='cd'?'%':''}))
+}
+const fgGainStats=(x,change,after)=>fgGainList(x,change).map(r=>fgStat(r.name,(after?r.next:r.now)+r.pct,after?'+'+(r.next-r.now)+r.pct:undefined)).join('')
+
 /* ---------- Making things ---------- */
 const fgMotion=()=>!!S.fx&&!matchMedia('(prefers-reduced-motion:reduce)').matches
 
 function fgCraft(cid){
  if(!canCraftGear(cid).ok)return craftGear(cid)
  const x=item(cid),rec=getGearRecipe(cid)
- forgeFx({kind:rec.prof,hot:1,piece:rec.prof==='metallurgy'?x.id:'',out:fgArt(x.id,188),name:x.name,line:titleOf(x)+' '+(x.slot?slots()[x.slot].toLowerCase():'weapon')+', power '+x.power,col:x.rar?colors[x.rar]:'#f0dcb4',run:()=>craftGear(cid)})
+ forgeFx({kind:rec.prof,hot:1,piece:rec.prof==='metallurgy'?x.id:'',out:fgArt(x.id,188),name:x.name,line:titleOf(x)+' '+(x.slot?slots()[x.slot].toLowerCase():'weapon')+', '+gearText(x),col:x.rar?colors[x.rar]:'#f0dcb4',run:()=>craftGear(cid)})
 }
 function fgArrow(i){
  const r=ARROW_RECIPES[i],a=ARROW_BY_ID[r.outId];if(!canCraftArrows(i).ok)return craftArrows(i)
@@ -376,10 +399,12 @@ function fgImprint(uid,key){
 // used by applyUpgrade3b: the outcome is only known after the work is done
 function fgWork(run){
  const uid=rec5,b=item(uid),rank=b.u,ref=b.ref||0,name=b.name,n=S.bag.length
- forgeFx({kind:op5===4||op5===2?'arcane':'metallurgy',piece:b.id,out:fgArt(b.id,188),name,line:'',col:colors[b.rar],speed:op5===0?1.15:1.3,run:()=>{const op=op5;run();const x=item(uid)
+ forgeFx({kind:op5===4||op5===2?'arcane':'metallurgy',piece:b.id,out:fgArt(b.id,188),name,line:'',col:colors[b.rar],speed:op5===0?1.15:1.3,run:()=>{const op=op5,had=JSON.stringify([S.inv,S.g,S.bag]);run();const x=item(uid)
+  // enhancing, gems, refining and enchanting are bench work too; nothing for a try that changed nothing
+  if(JSON.stringify([S.inv,S.g,S.bag])!==had){forgeHeroXp(op===0?8+rank*2:12);save()}
   if(op===0)return x.u>rank?{line:'Rank +'+x.u+' reached'}:{bad:1,col:'#a7a0a0',line:x.u<rank?'The strike slipped. Back to +'+x.u:'The strike slipped, the rank held'}
-  if(op===3)return {line:(refineKind(x)==='reinforce'?'Defense +'+x.ref+', health +'+x.ref*REINFORCE_HP:'Bonus power +'+(x.ref||0))+((x.ref||0)<ref?', it was +'+ref:'')}
-  if(op===5&&S.bag.length>n){const y=item(S.bag[S.bag.length-1]);return {out:fgArt(y.id,188),name:y.name,line:titleOf(y)+', power '+y.power,col:colors[y.rar]}}
+  if(op===3)return {line:(refineKind(x)==='reinforce'?'Defense +'+x.ref+', health +'+x.ref*REINFORCE_HP:'Attack +'+(x.ref||0))+((x.ref||0)<ref?', it was +'+ref:'')}
+  if(op===5&&S.bag.length>n){const y=item(S.bag[S.bag.length-1]);return {out:fgArt(y.id,188),name:y.name,line:titleOf(y)+', '+gearText(y),col:colors[y.rar]}}
   return {line:op===2?'Gem '+x.gem+' of 3 set':'Enchanted for good'}}})
 }
 

@@ -58,6 +58,7 @@ function spawnUltBurst(ultIdx, x, y, size = 230, life = 0.82, spin = 0) {
 
 function drawProjectileVfx(p) {
   const ang = Math.atan2(p.vy, p.vx);
+  if (p.b2 && typeof drawBiome2Projectile === 'function') return drawBiome2Projectile(p, ang);
   if (p.b1Proj && typeof drawBiome1Projectile === 'function' && drawBiome1Projectile(p, ang)) return true;
   if (p.rawId === 11) { // Gale Phantom: sleek razor-sharp emerald wind-crescent wave
     ctx.save();
@@ -430,8 +431,8 @@ function drawVfxCell(sheetKey, idx, x, y, size, flip = 1, rot = 0, alpha = 1) {
 function passiveRank(u, id) {
   if (!u || u.npc) return 0;
   const sk = skillById(id);
-  if (!sk || !hasClass(sk.job)) return 0;
-  return S.skills[id] || 0;
+  if (!sk || !kitHas(u, sk.job)) return 0;
+  return kitOf(u).skills[id] || 0;
 }
 
 // Effective attack including Reaper's Tally & Overclock & Windstride
@@ -440,6 +441,7 @@ function effectiveAtk(u) {
   if (u.tallyBonus) mult += u.tallyBonus;
   if (u.overclock) mult += u.overclock * 0.05;
   if (u.windstride) mult *= u.windstride;
+  if (u.sapBoost) mult *= 1 + u.sapBoost; // Giant's Sap
   return u.atk * mult;
 }
 
@@ -506,7 +508,7 @@ function initBattleDrop2() {
     const ts = passiveRank(u, 26); // Thornshell: +3*r DEF
     if (ts > 0) u.def += ts * 3;
     if (!u.npc && typeof equipPassives === 'function') {
-      const ep = equipPassives();
+      const ep = equipPassives(kitOf(u).eq);
       if (ep.actives.has('battle_shield')) u.shield = (u.shield || 0) + 28;
       if (ep.actives.has('battle_shield_lg')) u.shield = (u.shield || 0) + 48;
       if (ep.actives.has('astral_aegis')) u.shield = (u.shield || 0) + 75;
@@ -544,6 +546,7 @@ function onEntityKilled(victim, killer) {
   if (victim && victim.kind) {
     evaporateMinion(victim);
   } else if (victim) {
+    if (victim.type === 40) b3DropPotions(victim);
     // Sleek custom spectral death dissolution (replaces pixelated cyan twin-flame emit8(27))
     const [_dx, _dy] = typeof unitCenter === 'function' ? unitCenter(victim) : [victim.x, victim.y - 46];
     if (B.auras) B.auras.push({ kind: 'death_dissolve', u: { x: _dx, y: _dy + 42 }, life: 0.96, max: 0.96 });
@@ -558,15 +561,31 @@ function onEntityKilled(victim, killer) {
   for (const u of alive()) {
     if (u.team === victim.team) continue;
     // Necromancer class identity: +12 Rage & heal 8% HP whenever any unit dies
-    if (!u.npc && hasClass(5)) {
+    if (!u.npc && kitHas(u, 5)) {
       u.rage = Math.min(100, u.rage + 12);
       const h = Math.max(4, Math.round(u.max * 0.08));
       heal(u, h);
     }
-    // Reaper's Tally (ID 62): +5% (R1) / +10% (R2+) permanent ATK per kill
+    // Awakening Gale Step / Tempest Stride: +12 / +20 SP on kill
+    if (!u.npc && u === killer && typeof equipPassives === 'function') {
+      const _ka = equipPassives(kitOf(u).eq).actives;
+      if (_ka.has('awaken_gale_t2') || _ka.has('awaken_gale_t1')) {
+        const _gSp = _ka.has('awaken_gale_t2') ? 20 : 12;
+        u.sp = Math.min(u.sta, (u.sp || 0) + _gSp);
+        label(u, '🍃 +' + _gSp + ' SP', '#6ce8ff');
+      }
+    }
+    // Fallen Champion's Lantern: every kill makes the hero's minions hit 15% harder
+    if (!u.npc && equipPassives(kitOf(u).eq).actives.has('minion_kill')) for (const m of B.minions || []) if (m.owner === u && m.hp > 0) { m.atk = Math.round(m.atk * 1.15); label(m, 'Stronger!', '#ffd766'); }
+    // Astral Necro-Censer: a kill by the hero or a minion gives 18 SP
+    if (!u.npc && (u === killer || (killer && killer.owner === u)) && equipPassives(kitOf(u).eq).actives.has('soul_echo')) {
+      u.sp = Math.min(u.sta, (u.sp || 0) + 18);
+      label(u, '+18 SP', '#6ce8ff');
+    }
+    // Reaper's Tally (ID 62): +5% ATK per kill at rank 1, +10% at rank 2, 2% more every rank after that
     const rt = passiveRank(u, 62);
     if (rt > 0) {
-      const gain = rt >= 2 ? 0.10 : 0.05;
+      const gain = rt >= 2 ? 0.06 + 0.02 * rt : 0.05;
       u.tallyStacks = (u.tallyStacks || 0) + 1;
       u.tallyBonus = (u.tallyBonus || 0) + gain;
       label(u, `☠ +${Math.round(gain * 100)}% ATK`, '#d99bff');
@@ -663,7 +682,7 @@ function onTurnStartDrop2(u) {
     label(u, '◷ Echo', '#8ff4ff');
   }
   if (!u.npc && typeof equipPassives === 'function') {
-    const ep = equipPassives();
+    const ep = equipPassives(kitOf(u).eq);
     if (ep.actives.has('turn_sp')) u.sp = Math.min(u.sta, (u.sp || 0) + 5);
     if (ep.actives.has('turn_sp_lg')) u.sp = Math.min(u.sta, (u.sp || 0) + 10);
     if (ep.actives.has('turn_shield')) { u.shield = (u.shield || 0) + 12; label(u, '+12 Shield', '#ffd670'); }
@@ -1985,13 +2004,13 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
   }
   if (rawId === 19) { // Mana Well (Full-sky descending sapphire-blue divine mana ray!)
     heal(u, Math.round((22 + r * 10) * healMult));
-    u.rage = Math.min(100, u.rage + 35);
+    u.rage = Math.min(100, u.rage + 20);
     B.auras.push({ kind: 'mana_well', u, life: 1.45, max: 1.45 });
     B.fx.push({ ring: 155, life: 0.54, max: 0.54, x: u.x, y: u.y - 48, col: '#52b8ff', vx: 0, vy: 0 });
     B.fx.push({ ring: 95, life: 0.42, max: 0.42, x: u.x, y: u.y - 48, col: '#fff2b8', vx: 0, vy: 0 });
     spawnSparks(u.x, u.y - 52, '#6ed4ff', 22, 280);
     spawnSparks(u.x, u.y - 52, '#fff0a8', 14, 240);
-    label(u, '+35 Rage', '#7ee8ff');
+    label(u, '+20 Rage', '#7ee8ff');
     chime('loot');
     return finishInstant(false);
   }
@@ -2106,7 +2125,7 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
     return finishInstant(false);
   }
   if (rawId === 25) { // Mirror Carapace (Orbiting crystalline prism shards)
-    u.mirror = true; u.shieldStyle = 'mirror';
+    u.mirror = true; u.mirrorPct = 0.35 + 0.10 * r; u.shieldStyle = 'mirror';
     B.auras.push({ kind: 'prism', u, life: 1.40, max: 1.40 });
     B.fx.push({ ring: 135, life: 0.50, max: 0.50, x: u.x, y: u.y - 52, col: '#9ef4ff', vx: 0, vy: 0 });
     spawnSparks(u.x, u.y - 52, '#c8fbff', 18, 300);
@@ -2117,11 +2136,11 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
   if (rawId === 27) { // Resolve (Rising golden spirit pillar + runic seal)
     u.shield += Math.round((18 + r * 8) * shieldMult);
     u.shieldStyle = 'aegis';
-    u.rage = Math.min(100, u.rage + 25);
+    u.rage = Math.min(100, u.rage + 15);
     B.auras.push({ kind: 'resolve', u, life: 1.35, max: 1.35 });
     B.fx.push({ ring: 155, life: 0.52, max: 0.52, x: u.x, y: u.y - 30, col: '#ffbe4f', vx: 0, vy: 0 });
     spawnSparks(u.x, u.y - 45, '#ffd466', 24, 340);
-    label(u, '+25 Rage', '#ffbe4f');
+    label(u, '+15 Rage', '#ffbe4f');
     chime('ult');
     return finishInstant(false);
   }
@@ -2282,7 +2301,7 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
     return finishInstant(false);
   }
   if (rawId === 39) { // Revive (Divine battlefield soul-gathering ritual with dimming & spotlight!)
-    u.revive = 1;
+    u.revive = 1; u.revivePct = 0.25 + 0.10 * r;
     playDivineReviveFx(u, false);
     return finishInstant(false);
   }
@@ -2704,7 +2723,7 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
       });
       scheduleBeat(0.76, () => {
         heal(u, Math.round(dmg * 0.60 * healMult));
-        u.rage = Math.min(100, u.rage + 20);
+        u.rage = Math.min(100, u.rage + 10);
         const [ucx, ucy] = centerOf(u);
         B.fx.push({ ring: 135, life: 0.46, max: 0.46, x: ucx, y: ucy, col: '#b8f4ff', vx: 0, vy: 0 });
         spawnSparks(ucx, ucy, '#d8b4ff', 20, 260);
@@ -2886,7 +2905,7 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
           B.gather.push({ x0: s.x + (rand() - 0.5) * 40, y0: s.y - 42 + (rand() - 0.5) * 30, tx: u.x, ty: u.y - 52, swirl: (rand() - 0.5) * 160, delay: o * 0.05, dur: 0.48, t: 0, col: o % 2 ? '#8ef5ff' : '#d88aff', size: 6.5 });
         }
         u.sp = Math.min(u.sta, u.sp + 25);
-        u.rage = Math.min(100, u.rage + 20);
+        u.rage = Math.min(100, u.rage + 10);
       }
       B.minions = B.minions.filter(m => m.hp > 0);
       B.shake = 16; chime('hit');
@@ -5528,7 +5547,7 @@ function drawDrop2Overlay(u) {
   }
 
   // 5. Targeted Skill Ground/Foe/Line/Direction Reticle (with subtle rank-scaled range ring!)
-  if (B.state === 'ready' && !u.npc && isTargetedSkill(B.chosen)) {
+  if (B.state === 'ready' && human(u) && isTargetedSkill(B.chosen)) {
     const sk = skillById(B.chosen);
     const rk = (typeof DBG !== 'undefined' && DBG.rankMode && (B.isDebugDummy || B._dbgPickedSkill === B.chosen)) ? (DBG.rankMode === 'max' ? 5 : Number(DBG.rankMode) || 1) : (S.skills[B.chosen] || 1);
     const rng = skillRange(B.chosen, rk);
@@ -6010,6 +6029,9 @@ function b1Sfx(kind) {
 
 function drawBiome1Projectile(p, ang) {
   const kind = p.b1Proj;
+  drawShotTail(p);
+  if (drawBiome3Shot(p)) return true;
+  if (drawBiome4Shot(p, ang)) return true;
   if (kind === 'dew') {
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -6067,7 +6089,7 @@ function drawBiome1Projectile(p, ang) {
   return false;
 }
 
-const BIOME1_TYPES = new Set([0, 1, 4, 6, 14, 15, 16, 17, 18, 19, 20, 21]);
+const BIOME1_TYPES = new Set([0, 1, 4, 6, 14, 15, 16, 17, 18, 19, 20, 21, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
 function isBiome1Ai(u) {
   return !!(u && u.npc && BIOME1_TYPES.has(u.type));
 }
@@ -6078,14 +6100,15 @@ function solveBallisticAi(u, target, opts = {}) {
   u.dir = target.x >= u.x ? 1 : -1;
   const [ox, oy] = origin(u);
   const [txRaw, tyRaw] = typeof unitCenter === 'function' ? unitCenter(target) : [target.x, target.y - 48];
-  const spdMult = 10.5 * (1 + clamp((worldW() - 1920) / 3840, 0, 0.24)) * (B.weather === 2 ? 0.92 : 1);
+  const spdMult = 10.5 * (1 + clamp((worldW() - 1920) / 3840, 0, 0.24)) * (B.weather === 2 ? 0.92 : 1) * (u.kit && u.velBoost || 1);
   const grav = opts.grav || 520;
   const wind = opts.ignoreWind ? 0 : (B.wind || 0);
   const dxAbs = Math.max(48, Math.abs(txRaw - ox));
 
-  const baseErr = [104, 58, 24][S.ai] ?? 58;
+  const baseErr = opts.err ?? [104, 58, 24][S.ai] ?? 58;
   const stageGrace = (!mode && stage === 0) ? 1.35 : (!mode && stage === 1) ? 1.15 : 1.0;
-  const errSpan = baseErr * stageGrace + (target.veil ? 185 : 0) + (u.moonDust > 0 ? 130 : 0);
+  const b1AccNerf = (u && u.type < 22) ? 1.43 : 1.0; // 30% accuracy reduction for Biome 1 monsters only
+  const errSpan = baseErr * stageGrace * b1AccNerf + (target.veil ? 185 : 0) + (u.moonDust > 0 ? 130 : 0);
   const aimX = clamp(txRaw + (rand() - 0.5) * errSpan, 30, worldW() - 30);
   const aimY = tyRaw;
   const signedDx = aimX - ox;
@@ -6102,7 +6125,7 @@ function solveBallisticAi(u, target, opts = {}) {
     for (let iter = 0; iter < 14; iter++) {
       const mid = (lo + hi) * 0.5;
       const v0 = mid * spdMult;
-      const vx0 = v0 * ca * dir, vy0 = -v0 * sa;
+      const vx0 = v0 * ca * dir * (opts.vx || 1), vy0 = -v0 * sa * (opts.vy || 1);
       let px = ox, py = oy, vx = vx0, vy = vy0, hitWall = false, minD = 1e9, overshot = false;
       const dtSim = 0.04;
       for (let s = 1; s <= 95; s++) {
@@ -6141,10 +6164,14 @@ function spawnBiome1Summon(owner, typeId, prefX) {
   const maxX = clamp(Math.max(owner.x + 180, 260), minX, worldW() - 140);
   const sx = safeSpawnX(prefX ?? (owner.x + owner.dir * 120), minX, maxX);
   const idx = B.units.length;
+  // unit() already gives the creature its strength. It used to be given twice, so helpers hit harder than their masters.
+  const next = B.nextType; B.nextType = typeId;
   let m = unit(idx, sx, owner.team, true, false);
+  B.nextType = next;
   m.isSummon = true;
   m.summonOwner = owner.i;
-  wildUnit(m, typeId);
+  m.hp = m.max = Math.max(24, Math.round(m.max * .58));
+  m.atk = Math.max(12, Math.round(m.atk * .84));
   m.at = (owner.at || 0) + 18;
   m.dir = closest(m) && closest(m).x >= m.x ? 1 : -1;
   if (typeof ENEMY_3STATE !== 'undefined' && ENEMY_3STATE[typeId]?.flying) {
@@ -6165,7 +6192,7 @@ function activeSummonCount(owner, typeFilter) {
 // Smooth ground walk target (NEVER teleports instantaneously!)
 function biome1TacticalMove(u) {
   // Only melee swarmers (Burr Mite) intentionally skitter closer; casters stay planted unless using a movement skill
-  if (!u || !u.npc || u.hp <= 0 || u.snared > 0 || u._curled || u.type !== 21) return;
+  if (!u || !u.npc || u.hp <= 0 || u.snared > 0 || u._curled || (u.type !== 21 && u.type !== 45 && u.type !== 57 && u.type !== 59)) return;
   const hero = closest(u);
   if (!hero) return;
   const dx = hero.x - u.x, dist = Math.abs(dx), toward = dx >= 0 ? 1 : -1;
@@ -6295,6 +6322,238 @@ function planBiome1Intent(u) {
         }
       }
       break;
+    // ==================== BIOME 3: AMBERSTEPPE CLIFFS (34..45) ====================
+    case 34:
+      {
+        const p2 = u.hp <= u.max * 0.55 || u.phase === 2;
+        const b3Summons = activeSummonCount(u, null);
+        if ((cd.aegis || 0) <= 0 && hpPct < 0.74 && rand() < 0.42) {
+          b1Skill = 'b3_boss_aegis'; kind = 'buff'; txt = '🛡 ROYAL AEGIS'; col = '#ffe278'; castSlot = 'attack';
+        } else if ((cd.summon || 0) <= 0 && b3Summons < (p2 ? 2 : 1) && B.turn >= 2 && rand() < 0.50) {
+          b1Skill = 'b3_boss_summon'; kind = 'ult'; txt = '👑 ROYAL SWARM'; col = '#ffd24c'; castSlot = 'attack';
+        } else if ((cd.slam || 0) <= 0) {
+          b1Skill = 'b3_boss_tempest_slam'; chosen = 12; kind = 'ult'; txt = p2 ? '⚡ ROYAL TEMPEST' : '⚡ AMBER SLAM'; col = '#ffb838'; castSlot = 'attack2';
+        } else {
+          b1Skill = 'b3_boss_sunbolt'; kind = 'heavy'; txt = p2 ? '⚡ SUNBOLT STORM' : '⚡ GOLDEN LIGHTNING'; col = '#ffe464'; castSlot = 'attack';
+        }
+      }
+      break;
+
+    case 35:
+      if ((cd.bask || 0) <= 0 && hpPct < 0.95 && b3Crystal(u)) {
+        b1Skill = 'crystal_bask'; kind = 'buff'; txt = '💎 AMBER BASKING'; col = '#ffe066';
+      } else if ((cd.shell || 0) <= 0 && hpPct < 0.85 && rand() < 0.55) {
+        b1Skill = 'amber_shell'; kind = 'buff'; txt = '🛡 AMBER SHELL'; col = '#ffd24c';
+      } else {
+        b1Skill = 'amber_ram'; kind = 'heavy'; txt = '🪲 AMBER CRUSH'; col = '#ffb838';
+      }
+      break;
+
+    case 36:
+      if ((cd.fountain || 0) <= 0 && b3HoneyProp(u)) {
+        b1Skill = 'honey_fountain'; kind = 'ult'; txt = '🍯 HONEY FOUNTAIN'; col = '#ffc02e';
+      } else if ((cd.barrage || 0) <= 0) {
+        b1Skill = 'honeycomb_barrage'; kind = 'heavy'; txt = '🍯 COMB BARRAGE'; col = '#ffc846';
+      } else {
+        b1Skill = 'comb_shell'; txt = '🍯 HONEY SHELL'; col = '#ffda6b';
+      }
+      break;
+
+    case 37:
+      if ((cd.dive || 0) <= 0) {
+        b1Skill = 'sunlance_dive'; kind = 'heavy'; txt = '🐝 SUNLANCE DIVE'; col = '#ffda4a';
+      } else {
+        b1Skill = 'sunlance_bolt'; txt = '🐝 SOLAR STING'; col = '#ffe470';
+      }
+      break;
+
+    case 38:
+      if ((cd.hop || 0) <= 0) {
+        b1Skill = 'antlion_hop'; kind = 'heavy'; txt = '🏜 POUNCING HOP'; col = '#f2b25c';
+      } else if ((cd.snare || 0) <= 0 && (!hero || !(hero.snared > 0))) {
+        b1Skill = 'sandpit_snare'; kind = 'heavy'; txt = '🏜 SANDPIT SNARE'; col = '#e8a048';
+      } else {
+        b1Skill = 'mandible_crush'; kind = 'heavy'; txt = '🏜 MANDIBLE CRUSH'; col = '#f2b25c';
+      }
+      break;
+
+    case 39:
+      if ((cd.hex || 0) <= 0) {
+        b1Skill = 'sun_hex'; kind = 'heavy'; txt = '☀️ SUN HEX'; col = '#ffe066';
+      } else {
+        b1Skill = 'pollen_orb'; txt = '☀️ POLLEN ORB'; col = '#ffea88';
+      }
+      break;
+
+    case 40:
+      {
+        const allies = alive().filter(v => v.team === u.team && v.hp > 0).sort((a, b) => (a.hp / a.max) - (b.hp / b.max));
+        const wounded = allies[0];
+        if ((cd.brew || 0) <= 0 && wounded && (wounded.hp / wounded.max < 0.88 || allies.length > 1)) {
+          b1Skill = 'nectar_brew'; kind = 'buff'; txt = '🍯 NECTAR BREW'; col = '#ffcf54';
+        } else {
+          b1Skill = 'honey_flask'; kind = 'heavy'; txt = '🍯 HONEY FLASK'; col = '#ffbe3c';
+        }
+      }
+      break;
+
+    case 41:
+      if ((cd.barrel || 0) <= 0 && b3Barrel(u)) {
+        b1Skill = 'resin_barrel'; kind = 'ult'; txt = '🛢️ BARREL BREAKER'; col = '#ffb04a';
+        break;
+      }
+      if ((cd.dash || 0) <= 0) {
+        b1Skill = 'resin_dash'; kind = 'heavy'; txt = '🔥 RESIN CHARGE'; col = '#ffb04a';
+      } else if ((cd.resin || 0) <= 0) {
+        b1Skill = 'molten_resin'; kind = 'heavy'; txt = '🔥 MOLTEN RESIN'; col = '#ff9c34';
+      } else {
+        b1Skill = 'resin_smash'; kind = 'heavy'; txt = '🔥 RESIN SMASH'; col = '#ffb04a';
+      }
+      break;
+
+    case 42:
+      if ((cd.sip || 0) <= 0 && b3PotNear(u)) {
+        b1Skill = 'honey_sip'; kind = 'buff'; txt = '🍯 HONEY RUN'; col = '#ffcf54';
+      } else if ((cd.chime || 0) <= 0) {
+        b1Skill = 'sonic_chime'; kind = 'heavy'; txt = '🔔 SONIC CHIME'; col = '#ffdf6e';
+      } else {
+        b1Skill = 'cicada_pulse'; txt = '🔔 GILDED PULSE'; col = '#ffe890';
+      }
+      break;
+
+    case 43:
+      if ((cd.hop || 0) <= 0 && (u._b1Turns || 0) % 3 === 0) {
+        b1Skill = 'mantis_hop'; kind = 'heavy'; txt = '🦗 VAULTING FEINT'; col = '#ffdf6e';
+      } else if ((cd.charge || 0) <= 0) {
+        b1Skill = 'mantis_charge'; kind = 'heavy'; txt = '⚔ BLADE RUSH'; col = '#ffaa42';
+      } else {
+        b1Skill = 'solar_rend'; txt = '⚔ SOLAR REND'; col = '#ffc05e';
+      }
+      break;
+
+    case 44:
+      if ((cd.brood || 0) <= 0 && activeSummonCount(u, 45) < 1) {
+        b1Skill = 'wax_brood'; kind = 'ult'; txt = '🛡️ CALL HONEY MITES'; col = '#ffd24c';
+      } else {
+        b1Skill = 'wax_march'; txt = '🔱 ADVANCE'; col = '#ffca52';
+      }
+      break;
+
+    case 45:
+      b1Skill = 'honey_pop'; txt = '🍯 HONEY POP'; col = '#ffca42';
+      break;
+    // ==================== BIOME 4: WILDMINT RUINS (46..59) ====================
+    case 46:
+      {
+        const p2 = u.hp <= u.max * 0.55 || u.phase === 2;
+        const b4Summons = activeSummonCount(u, null);
+        if ((cd.summon || 0) <= 0 && b4Summons < (p2 ? 2 : 1) && B.turn >= 2 && rand() < 0.48) {
+          b1Skill = 'b4_boss_summon'; kind = 'ult'; txt = '💀 RAISE OSSUARY'; col = '#68f2ff'; castSlot = 'attack';
+        } else if ((cd.whip || 0) <= 0) {
+          b1Skill = 'b4_boss_tail_whip'; chosen = 12; kind = 'ult'; txt = p2 ? '🦂 HEXCOIL CATACLYSM' : '🦂 CENTIPEDE WHIP'; col = '#78ffe8'; castSlot = 'attack2';
+        } else {
+          b1Skill = 'b4_boss_rune_beam'; kind = 'heavy'; txt = p2 ? '🌀 ARCANE TORRENT' : '🌀 RUNE BEAM'; col = '#8ef5ff'; castSlot = 'attack';
+        }
+      }
+      break;
+
+    case 47:
+      if ((cd.guard || 0) <= 0 && hpPct < 0.86 && rand() < 0.55) {
+        b1Skill = 'rune_guard'; kind = 'buff'; txt = '🛡 RUNE GUARD'; col = '#6ef5ff';
+      } else {
+        b1Skill = 'runestone_bash'; kind = 'heavy'; txt = '🪨 RUNESTONE BASH'; col = '#88f5ff';
+      }
+      break;
+
+    case 48:
+      if ((cd.barrage || 0) <= 0) {
+        b1Skill = 'obelisk_barrage'; kind = 'heavy'; txt = '🗿 RUNE BARRAGE'; col = '#74f4ff';
+      } else {
+        b1Skill = 'obelisk_orb'; txt = '🗿 ARCANE ORB'; col = '#94f8ff';
+      }
+      break;
+
+    case 49:
+      if ((cd.dive || 0) <= 0) {
+        b1Skill = 'bonewing_dive'; kind = 'heavy'; txt = '🦴 BONE LANCE DIVE'; col = '#7cf6ff';
+      } else {
+        b1Skill = 'bone_dart'; txt = '🦴 BONE SHARD'; col = '#a2f8ff';
+      }
+      break;
+
+    case 50:
+      if ((cd.gore || 0) <= 0) {
+        b1Skill = 'tomb_gore'; kind = 'heavy'; txt = '🪲 TOMB GORE'; col = '#68e8f5';
+      } else {
+        b1Skill = 'tomb_cleave'; txt = '🪲 CRYPT CLEAVE'; col = '#88f0ff';
+      }
+      break;
+
+    case 51:
+      if ((cd.hex || 0) <= 0) {
+        b1Skill = 'gravity_hex'; kind = 'heavy'; txt = '🗿 GRAVITY HEX'; col = '#7effe0';
+      } else {
+        b1Skill = 'totem_bolt'; txt = '🗿 MINT BOLT'; col = '#9cffea';
+      }
+      break;
+
+    case 52:
+      {
+        const allies = alive().filter(v => v.team === u.team && v.hp > 0).sort((a, b) => (a.hp / a.max) - (b.hp / b.max));
+        const wounded = allies[0];
+        if ((cd.mend || 0) <= 0 && wounded && (wounded.hp / wounded.max < 0.88 || allies.length > 1)) {
+          b1Skill = 'spirit_mend'; kind = 'buff'; txt = '🏺 SPIRIT MEND'; col = '#78ffe8';
+        } else {
+          b1Skill = 'reliquary_mist'; kind = 'heavy'; txt = '🏺 SPIRIT MIST'; col = '#92fff0';
+        }
+      }
+      break;
+
+    case 53:
+      if ((cd.slam || 0) <= 0) {
+        b1Skill = 'monolith_slam'; kind = 'heavy'; txt = '🏛️ MONOLITH SLAM'; col = '#6ef2ff'; castSlot = 'attack';
+      } else {
+        b1Skill = 'monolith_hurl'; kind = 'heavy'; txt = '🏛️ PILLAR HURL'; col = '#8ef6ff'; castSlot = 'attack';
+      }
+      break;
+
+    case 54:
+      if ((cd.wisp || 0) <= 0) {
+        b1Skill = 'phantom_wail'; kind = 'heavy'; txt = '👻 PHANTOM WAIL'; col = '#84f5ff';
+      } else {
+        b1Skill = 'lantern_spark'; txt = '👻 SPIRIT SPARK'; col = '#a4f8ff';
+      }
+      break;
+
+    case 55:
+      if ((cd.egg || 0) <= 0 && activeSummonCount(u, 58) < 1 && activeSummonCount(u, 59) < 2) {
+        b1Skill = 'lay_spider_egg'; kind = 'ult'; txt = '🕷️ LAY EGG SAC'; col = '#74ffe4';
+      } else {
+        b1Skill = 'crypt_web'; kind = 'heavy'; txt = '🕸️ CRYPT WEB'; col = '#8effea';
+      }
+      break;
+
+    case 56:
+      if ((cd.raise || 0) <= 0 && activeSummonCount(u, 57) < 2) {
+        b1Skill = 'raise_skullmites'; kind = 'ult'; txt = '💀 RAISE SKULLMITES'; col = '#68f0ff';
+      } else if ((cd.ward || 0) <= 0) {
+        b1Skill = 'ossuary_ward'; kind = 'buff'; txt = '🛡 OSSUARY WARD'; col = '#8ef6ff';
+      } else {
+        b1Skill = 'lich_bolt'; txt = '💀 SOUL BOLT'; col = '#84f2ff';
+      }
+      break;
+
+    case 57:
+      b1Skill = 'skull_snap'; txt = '💀 SKULL SNAP'; col = '#7cf2ff';
+      break;
+
+    case 58:
+      b1Skill = 'egg_hatch'; kind = 'ult'; txt = '🥚 EGG CRACKING!'; col = '#88fff0'; castSlot = 'attack';
+      break;
+
+    case 59:
+      b1Skill = 'spiderling_rush'; kind = 'heavy'; txt = '🕷️ FANG RUSH'; col = '#78ffe8';
+      break;
   }
 
   u._castSlot = castSlot;
@@ -6303,11 +6562,16 @@ function planBiome1Intent(u) {
 }
 
 function fireBiome1Projectile(u, cfg) {
+  cfg = b4Shot(u, b3Shot(u, cfg));
   const [x, y] = origin(u), v = speed(u), radAng = u.angle * Math.PI / 180;
   const cnt = cfg.count || 1;
   B.state = S.fx ? 'cast' : 'flight';
   B.elapsed = 0; u.kick = S.fx ? 0 : 1;
-  if (cfg.b1Proj === 'sap') b1Sfx('sap');
+  // Biome 3 creatures each have their own launch sound (the Matriarch plays her recorded ones)
+  const b3Cue = { 35: 'shell', 36: 'honey_fire', 37: 'needle_fire', 38: 'amber_fire', 39: 'sun_fire', 40: 'honey_fire', 41: 'honey_fire', 42: 'sun_fire', 43: 'slash', 44: 'thorn', 45: 'pop' }[u.type];
+  b4FireCue(u, cfg);
+  if (b3Cue) b2Sfx(b3Cue);
+  else if (cfg.b1Proj === 'sap' && u.type !== 34) b1Sfx('sap');
   for (let n = 0; n < cnt; n++) {
     const spread = cnt > 1 ? (n - (cnt - 1) / 2) * (cfg.spread || 0.065) : 0;
     const spMul = cnt > 1 ? (1 + (n - (cnt - 1) / 2) * (cfg.powSpread || 0.04)) : 1;
@@ -6327,7 +6591,10 @@ function fireBiome1Projectile(u, cfg) {
       b1Split: !!cfg.b1Split,
       dewSkip: !!cfg.dewSkip,
       lowGrav: !!cfg.lowGrav,
-      ignoreWind: !!cfg.ignoreWind
+      ignoreWind: !!cfg.ignoreWind,
+      b3: !!cfg.b3,
+      b4: !!cfg.b4,
+      tail: cfg.tail || null
     });
   }
 }
@@ -6349,6 +6616,8 @@ function executeBiome1Skill(u, intent) {
     label(u, '💧 Agile Leap!', '#7ceeff');
     return true;
   }
+
+  if (B3_SKILLS.has(sk)) return executeBiome3Skill(u, intent);
 
   switch (sk) {
     case 'thorn_guard':
@@ -6439,7 +6708,7 @@ function executeBiome1Skill(u, intent) {
         u._flyRot = 0;
         B.b1Act = { kind: 'wasp_sting', u, target: hero, phase: 'approach', t: 0, startX: u.x, startY, startAlt, hoverY, targetX, targetY, side, hitDone: false };
         B.state = 'b1act'; B.elapsed = 0;
-        label(u, '🐝 Briar Sting!', '#a8ff5c', true);
+        label(u, u.type === 37 ? '🐝 Sunlance Dive!' : '🐝 Briar Sting!', u.type === 37 ? '#ffda4a' : '#a8ff5c', true);
         return true;
       }
       return false;
@@ -6596,6 +6865,401 @@ function executeBiome1Skill(u, intent) {
         b1Effect: p2 ? 'poison_light' : 'briar_snare_light'
       });
       return true;
+    // ==================== BIOME 3 SKILL EXECUTION (34..45) ====================
+    case 'b3_boss_aegis':
+      cd.aegis = 4;
+      b3Matriarch(u, 'attack2', () => {
+        u.shield = Math.max(u.shield || 0, 34);
+        u.thornGuard = 2;
+        heal(u, 26);
+        u.hitPose = 0;
+        burst(u.x, u.y - 90, '#ffe278', 32);
+        b2Sfx('ward');
+        label(u, '🛡 Royal Aegis +26!', '#ffe278', true);
+      });
+      // she raises the staff to her crown and lowers it again: the first half of the ring sheet, out and back
+      u._castMirror = 23 / 15; u._bossAnimDur = 45 / 15; u._castDelay = 18 / 15;
+      B.b1Act.release = u._castDelay; B.b1Act.dur = u._bossAnimDur;
+      return true;
+
+    case 'b3_boss_summon':
+      cd.summon = (u.hp <= u.max * 0.55) ? 3 : 4;
+      {
+        const pool = [45, 37];
+        const pick = pool[Math.floor(rand() * pool.length)];
+        return b3Matriarch(u, 'attack', () => {
+          b3SummonArrival(u, pick);
+          toast('Honeybolt Matriarch summoned ' + species[pick][0] + '!');
+        });
+      }
+
+    case 'b3_boss_tempest_slam':
+      cd.slam = (u.hp <= u.max * 0.55) ? 2 : 3;
+      chime('boss3_slam');
+      return b3Matriarch(u, 'attack2', () => b3Shockwave(u, hero));
+
+    case 'b3_boss_sunbolt':
+      {
+        const p2b = u.hp <= u.max * 0.55;
+        return b3Matriarch(u, 'attack', () => b3Sunbolt(u, hero, p2b));
+      }
+
+    case 'amber_shell':
+      cd.shell = 3;
+      u.thornGuard = 2; u.shield = Math.max(u.shield || 0, 24);
+      burst(u.x, u.y - 60, '#ffd24c', 26);
+      label(u, '🛡 Amber Shell!', '#ffd24c', true);
+      chime('shield');
+      B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.72;
+      return true;
+
+    case 'amber_ram':
+      solveBallisticAi(u, hero, { angles: [36, 44, 30, 52] });
+      fireBiome1Projectile(u, { b1Proj: 'sap', b1Scale: 46, dmgMul: 1.32, rad: 92, b1Effect: 'crater' });
+      return true;
+
+    case 'honeycomb_barrage':
+      cd.barrage = 2;
+      solveBallisticAi(u, hero, { angles: [54, 60, 48, 66] });
+      fireBiome1Projectile(u, { b1Proj: 'acorn', b1Scale: 54, dmgMul: 1.26, rad: 90, b1Split: true, b1Effect: 'sun_scorch' });
+      return true;
+
+    case 'comb_shell':
+      solveBallisticAi(u, hero, { angles: [50, 58, 44] });
+      fireBiome1Projectile(u, { b1Proj: 'sap', b1Scale: 46, dmgMul: 1.18, rad: 86 });
+      return true;
+
+    case 'sunlance_dive':
+      cd.dive = 2;
+      if (hero) {
+        const side = u.x >= hero.x ? 1 : -1;
+        const hoverY = (typeof ENEMY_3STATE !== 'undefined' && ENEMY_3STATE[u.type]?.hoverY) || 126;
+        const startAlt = u.flyAlt || 0;
+        const startY = u.y - hoverY - startAlt;
+        const targetX = clamp(hero.x + side * 78, 70, worldW() - 70);
+        const targetY = hero.y - 54;
+        u._flyRot = 0;
+        B.b1Act = { kind: 'wasp_sting', u, target: hero, phase: 'approach', t: 0, startX: u.x, startY, startAlt, hoverY, targetX, targetY, side, hitDone: false };
+        B.state = 'b1act'; B.elapsed = 0;
+        label(u, '🐝 Sunlance Dive!', '#ffda4a', true);
+        return true;
+      }
+      return false;
+
+    case 'sunlance_bolt':
+      solveBallisticAi(u, hero, { angles: [24, 30, 38, 18] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 34, dmgMul: 1.10, rad: 74, b1Effect: 'sun_scorch' });
+      return true;
+
+    case 'sandpit_snare':
+      cd.snare = 3;
+      solveBallisticAi(u, hero, { angles: [40, 48, 34, 56] });
+      fireBiome1Projectile(u, { b1Proj: 'acorn', b1Scale: 46, dmgMul: 1.22, rad: 94, b1Effect: 'briar_snare' });
+      return true;
+
+    case 'mandible_crush':
+      solveBallisticAi(u, hero, { angles: [36, 44, 30] });
+      fireBiome1Projectile(u, { b1Proj: 'bramble', b1Scale: 44, dmgMul: 1.36, rad: 88, b1Effect: 'crater' });
+      return true;
+
+    case 'sun_hex':
+      cd.hex = 3;
+      solveBallisticAi(u, hero, { angles: [44, 52, 38, 58] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 44, dmgMul: 1.18, rad: 94, b1Effect: 'sun_hex' });
+      return true;
+
+    case 'pollen_orb':
+      solveBallisticAi(u, hero, { angles: [38, 46, 32] });
+      fireBiome1Projectile(u, { b1Proj: 'sap', b1Scale: 38, dmgMul: 1.12, rad: 82 });
+      return true;
+
+    case 'nectar_brew':
+      cd.brew = 3;
+      {
+        const allies = alive().filter(v => v.team === u.team && v.hp > 0).sort((a, b) => (a.hp / a.max) - (b.hp / b.max));
+        const ally = allies[0] || u;
+        const healAmt = Math.max(22, Math.round(ally.max * 0.16));
+        heal(ally, healAmt);
+        ally.poison = 0; ally.scorch = 0;
+        ally.shield = Math.max(ally.shield || 0, 18);
+        u.kick = 0.85;
+        burst(ally.x, ally.y - 64, '#ffcf54', 28);
+        label(ally, '🍯 Nectar +' + healAmt + '!', '#ffcf54', true);
+        chime('shield');
+        B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.78;
+        return true;
+      }
+
+    case 'honey_flask':
+      solveBallisticAi(u, hero, { angles: [44, 52, 38] });
+      fireBiome1Projectile(u, { b1Proj: 'sap', b1Scale: 40, dmgMul: 1.12, rad: 86, b1Effect: 'sap_zone' });
+      return true;
+
+    case 'molten_resin':
+      cd.resin = 3;
+      solveBallisticAi(u, hero, { angles: [50, 58, 44, 64] });
+      fireBiome1Projectile(u, { b1Proj: 'sap', b1Scale: 50, dmgMul: 1.24, rad: 98, b1Effect: 'molten_resin' });
+      return true;
+
+    case 'resin_smash':
+      solveBallisticAi(u, hero, { angles: [44, 52, 38] });
+      fireBiome1Projectile(u, { b1Proj: 'sap', b1Scale: 46, dmgMul: 1.28, rad: 90, b1Effect: 'sun_scorch' });
+      return true;
+
+    case 'sonic_chime':
+      cd.chime = 3;
+      solveBallisticAi(u, hero, { angles: [30, 38, 24, 46] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 42, dmgMul: 1.14, rad: 98, b1Effect: 'sonic_chime' });
+      return true;
+
+    case 'cicada_pulse':
+      solveBallisticAi(u, hero, { angles: [28, 36, 44] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 36, dmgMul: 1.10, rad: 78 });
+      return true;
+
+    case 'solar_rend':
+      solveBallisticAi(u, hero, { angles: [34, 42, 28, 50] });
+      fireBiome1Projectile(u, { b1Proj: 'sun', b1Scale: 32, dmgMul: 0.7, rad: 70 });
+      return true;
+
+    case 'wax_brood':
+      cd.brood = 3 + (rand() < 0.5 ? 1 : 0);
+      {
+        u.kick = 1;
+        b2Sfx('summon');
+        B.fx.push({ ring: 130, life: 0.6, max: 0.6, x: u.x, y: u.y - 40, col: '#ffd24c', vx: 0, vy: 0 });
+        spawnBiome1Summon(u, 45, u.x + u.dir * 95);
+        toast('Waxguard Sentinel rallied a Honey Mite!');
+        B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.85;
+        return true;
+      }
+
+    case 'honey_pop':
+      solveBallisticAi(u, hero, { angles: [34, 42, 48, 28] });
+      fireBiome1Projectile(u, { b1Proj: 'sap', b1Scale: 32, dmgMul: 1.16, rad: 74, b1Effect: 'sun_scorch' });
+      return true;
+    // ==================== BIOME 4 SKILL EXECUTION (46..59) ====================
+    case 'b4_boss_summon':
+      cd.summon = (u.hp <= u.max * 0.55) ? 3 : 4;
+      {
+        const pool = [57, 58]; // Raises Skullmite or drops a Spider Egg Sac!
+        const pick = pool[Math.floor(rand() * pool.length)];
+        return b4Summon(u, pick);
+      }
+
+    case 'b4_boss_tail_whip':
+      cd.whip = (u.hp <= u.max * 0.55) ? 2 : 3;
+      b4Pose(u, 'attack2');
+      chime('boss4_slam');
+      solveBallisticAi(u, hero, { angles: [36, 44, 30, 52] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 54, dmgMul: 1.58, rad: 122, b1Effect: 'rune_shatter' });
+      return true;
+
+    case 'b4_boss_rune_beam':
+      {
+        const p2b = u.hp <= u.max * 0.55;
+        b4Pose(u, 'attack');
+        chime('boss4_cast');
+        solveBallisticAi(u, hero, { angles: [40, 48, 34, 54] });
+        fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 44, count: p2b ? 3 : 2, spread: 0.070, powSpread: 0.045, dmgMul: p2b ? 0.94 : 1.00, rad: 96, b1Effect: 'gravity_hex' });
+        return true;
+      }
+
+    case 'rune_guard':
+      cd.guard = 3;
+      u.ironCurl = 2; u.shield = Math.max(u.shield || 0, 26);
+      burst(u.x, u.y - 64, '#6ef5ff', 26);
+      label(u, '🛡 Rune Guard!', '#6ef5ff', true);
+      b2Sfx('rune_ward');
+      B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.72;
+      return true;
+
+    case 'runestone_bash':
+      solveBallisticAi(u, hero, { angles: [36, 44, 30, 52] });
+      fireBiome1Projectile(u, { b1Proj: 'acorn', b1Scale: 48, dmgMul: 1.34, rad: 92, b1Effect: 'crater' });
+      return true;
+
+    case 'obelisk_barrage':
+      cd.barrage = 2;
+      solveBallisticAi(u, hero, { angles: [54, 60, 48, 66] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 52, dmgMul: 1.28, rad: 92, b1Split: true, b1Effect: 'rune_shatter' });
+      return true;
+
+    case 'obelisk_orb':
+      solveBallisticAi(u, hero, { angles: [50, 58, 44] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 44, dmgMul: 1.18, rad: 84 });
+      return true;
+
+    case 'bonewing_dive':
+      cd.dive = 2;
+      if (hero) {
+        const side = u.x >= hero.x ? 1 : -1;
+        const hoverY = (typeof ENEMY_3STATE !== 'undefined' && ENEMY_3STATE[u.type]?.hoverY) || 126;
+        const startAlt = u.flyAlt || 0;
+        const startY = u.y - hoverY - startAlt;
+        const targetX = clamp(hero.x + side * 78, 70, worldW() - 70);
+        const targetY = hero.y - 54;
+        u._flyRot = 0;
+        B.b1Act = { kind: 'wasp_sting', u, target: hero, phase: 'approach', t: 0, startX: u.x, startY, startAlt, hoverY, targetX, targetY, side, hitDone: false };
+        B.state = 'b1act'; B.elapsed = 0;
+        label(u, '🦴 Bone Lance Dive!', '#7cf6ff', true);
+        return true;
+      }
+      return false;
+
+    case 'bone_dart':
+      solveBallisticAi(u, hero, { angles: [24, 30, 38, 18] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 34, dmgMul: 1.12, rad: 76 });
+      return true;
+
+    case 'tomb_gore':
+      cd.gore = 2;
+      solveBallisticAi(u, hero, { angles: [36, 44, 30, 52] });
+      fireBiome1Projectile(u, { b1Proj: 'bramble', b1Scale: 46, dmgMul: 1.40, rad: 92, b1Effect: 'rune_shatter' });
+      return true;
+
+    case 'tomb_cleave':
+      solveBallisticAi(u, hero, { angles: [40, 48, 34] });
+      fireBiome1Projectile(u, { b1Proj: 'bramble', b1Scale: 40, dmgMul: 1.18, rad: 82 });
+      return true;
+
+    case 'gravity_hex':
+      cd.hex = 3;
+      solveBallisticAi(u, hero, { angles: [44, 52, 36, 58] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 44, dmgMul: 1.20, rad: 96, b1Effect: 'gravity_hex' });
+      return true;
+
+    case 'totem_bolt':
+      solveBallisticAi(u, hero, { angles: [38, 46, 32] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 38, dmgMul: 1.14, rad: 82 });
+      return true;
+
+    case 'spirit_mend':
+      cd.mend = 3;
+      {
+        const allies = alive().filter(v => v.team === u.team && v.hp > 0).sort((a, b) => (a.hp / a.max) - (b.hp / b.max));
+        const ally = allies[0] || u;
+        const healAmt = Math.max(26, Math.round(ally.max * 0.18));
+        heal(ally, healAmt);
+        ally.poison = 0; ally.scorch = 0;
+        ally.shield = Math.max(ally.shield || 0, 22);
+        u.kick = 0.85;
+        burst(ally.x, ally.y - 64, '#78ffe8', 28);
+        label(ally, '🏺 Spirit Mend +' + healAmt + '!', '#78ffe8', true);
+        b2Sfx('spirit_mend');
+        B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.78;
+        return true;
+      }
+
+    case 'reliquary_mist':
+      solveBallisticAi(u, hero, { angles: [42, 50, 36] });
+      fireBiome1Projectile(u, { b1Proj: 'dew', b1Scale: 40, dmgMul: 1.14, rad: 88, b1Effect: 'gravity_hex' });
+      return true;
+
+    case 'monolith_slam':
+      cd.slam = 3;
+      b4Pose(u, 'attack');
+      solveBallisticAi(u, hero, { angles: [46, 54, 40, 60] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 52, dmgMul: 1.38, rad: 104, b1Effect: 'rune_zone' });
+      return true;
+
+    case 'monolith_hurl':
+      b4Pose(u, 'attack');
+      solveBallisticAi(u, hero, { angles: [44, 52, 38] });
+      fireBiome1Projectile(u, { b1Proj: 'acorn', b1Scale: 48, dmgMul: 1.24, rad: 92, b1Effect: 'crater' });
+      return true;
+
+    case 'phantom_wail':
+      cd.wisp = 3;
+      solveBallisticAi(u, hero, { angles: [30, 38, 24, 46] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 44, dmgMul: 1.16, rad: 98, b1Effect: 'sonic_chime' });
+      return true;
+
+    case 'lantern_spark':
+      solveBallisticAi(u, hero, { angles: [28, 36, 44] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 36, dmgMul: 1.12, rad: 80 });
+      return true;
+
+    case 'lay_spider_egg':
+      cd.egg = 3;
+      {
+        const sx = safeSpawnX(u.x + u.dir * 135, 160, worldW() - 160);
+        u.kick = 1;
+        const egg = spawnBiome1Summon(u, 58, sx);
+        if (egg) {
+          egg.at = (u.at || 0) + 12; // Hatches on its very next turn unless destroyed!
+        }
+        toast('Cryptweaver Spider laid a Spider Egg Sac — destroy it before it hatches!');
+        b2Sfx('web_lay');
+        B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.85;
+        return true;
+      }
+
+    case 'crypt_web':
+      solveBallisticAi(u, hero, { angles: [40, 48, 34, 54] });
+      fireBiome1Projectile(u, { b1Proj: 'spore', b1Scale: 42, dmgMul: 1.18, rad: 90, b1Effect: 'briar_snare' });
+      return true;
+
+    case 'raise_skullmites':
+      cd.raise = 3;
+      {
+        const canAdd = Math.max(1, 2 - activeSummonCount(u, 57));
+        const toSpawn = Math.min(canAdd, B.turn > 3 ? 2 : 1);
+        u.kick = 1;
+        for (let k = 0; k < toSpawn; k++) spawnBiome1Summon(u, 57, u.x + u.dir * (95 + k * 75));
+        toast('Ossuary Caller raised ' + (toSpawn > 1 ? toSpawn + ' Skullmites!' : 'a Skullmite!'));
+        b2Sfx('bones_rise');
+        B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.85;
+        return true;
+      }
+
+    case 'ossuary_ward':
+      cd.ward = 3;
+      u.kick = 0.85;
+      for (let ally of alive()) {
+        if (ally.team === u.team && Math.abs(ally.x - u.x) < 580) {
+          ally.shield = Math.max(ally.shield || 0, 24);
+          burst(ally.x, ally.y - 54, '#8ef6ff', 20);
+          label(ally, '🛡 Ossuary Ward!', '#8ef6ff');
+        }
+      }
+      b2Sfx('rune_ward');
+      B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.72;
+      return true;
+
+    case 'lich_bolt':
+      solveBallisticAi(u, hero, { angles: [40, 48, 34] });
+      fireBiome1Projectile(u, { b1Proj: 'moon', b1Scale: 40, dmgMul: 1.16, rad: 84 });
+      return true;
+
+    case 'skull_snap':
+      solveBallisticAi(u, hero, { angles: [34, 42, 48, 28] });
+      fireBiome1Projectile(u, { b1Proj: 'bramble', b1Scale: 32, dmgMul: 1.18, rad: 74 });
+      return true;
+
+    case 'egg_hatch':
+      {
+        u._dbgPose = 'attack'; // Show Cracking Open egg sprite!
+        u.vibe = 0.45;
+        B.b1Act = { kind: 'egg_hatch', u, target: hero, t: 0, dur: 0.82, hatched: false };
+        B.state = 'b1act'; B.elapsed = 0;
+        burst(u.x, u.y - 38, '#88fff0', 22);
+        label(u, '🥚 Cracking Open!', '#88fff0', true);
+        b2Sfx('egg_crack');
+        return true;
+      }
+
+    case 'spiderling_rush':
+      if (hero) {
+        const side = u.x >= hero.x ? 1 : -1;
+        const stopX = clamp(hero.x + side * 56, 60, worldW() - 60);
+        const hopBackX = safeSpawnX(clamp(hero.x + side * 145, 90, worldW() - 90), 80, worldW() - 80);
+        B.b1Act = { kind: 'spiderling_rush', u, target: hero, phase: 'run', t: 0, startX: u.x, stopX, hopBackX, side, hitDone: false };
+        B.state = 'b1act'; B.elapsed = 0;
+        label(u, '🕷️ Fang Rush!', '#78ffe8', true);
+        return true;
+      }
+      return false;
   }
   return false;
 }
@@ -6609,6 +7273,15 @@ function stepBiome1Act(dt) {
   }
   const u = act.u;
   act.t += dt;
+  if (act.kind.startsWith('b2_')) return stepBiome2Act(act, dt);
+  if (act.kind.startsWith('b3_')) return stepBiome3Act(act, dt);
+  if (act.kind === 'matriarch') {
+    B.watch = (B.watch ?? u.x) + (u.x - (B.watch ?? u.x)) * Math.min(1, dt * 5);
+    if (!act.done && act.t >= act.release) { act.done = true; act.fn(); }
+    if (act.tick) act.tick(dt);
+    if (act.t >= act.dur + 0.1) { B.b1Act = null; B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.45; }
+    return;
+  }
 
   if (act.kind === 'sowbug_dash') {
     // Dynamic camera lead + subtle cinematic zoom-in on charge!
@@ -6702,7 +7375,7 @@ function stepBiome1Act(dt) {
       const pitch = clamp(Math.atan2(tvy, Math.max(80, Math.abs(tvx))) * 0.42, -0.26, 0.30);
       u.dir = act.targetX >= act.startX ? 1 : -1;
       setWorldPos(wx, wy, pitch);
-      if (rand() < dt * 12 && typeof spawnSparks === 'function') spawnSparks(wx, wy - 12, '#b6ff54', 1, 45);
+      if (rand() < dt * 12 && typeof spawnSparks === 'function') spawnSparks(wx, wy - 12, u.type === 49 ? '#d3f6ff' : '#b6ff54', 1, 45);
       if (p >= 1) {
         act.phase = 'strike'; act.t = 0; u.kick = 1;
         u.dir = act.target && act.target.x >= u.x ? 1 : -1;
@@ -6711,15 +7384,18 @@ function stepBiome1Act(dt) {
           const defEff = act.target.wither > 0 ? act.target.def * 0.75 : act.target.def;
           const dmg = Math.max(11, Math.round(mitigateDef(u.atk * 1.22, defEff)));
           damage(act.target, dmg, u);
-          act.target.poison = Math.max(act.target.poison || 0, 2);
-          act.target.dot = Math.max(act.target.dot || 0, Math.max(7, Math.round(u.atk * 0.18)));
-          act.target.scorch = 0;
+          if (u.type === 49) act.target.wither = Math.max(act.target.wither || 0, 2);
+          else {
+            act.target.poison = Math.max(act.target.poison || 0, 2);
+            act.target.dot = Math.max(act.target.dot || 0, Math.max(7, Math.round(u.atk * 0.18)));
+            act.target.scorch = 0;
+          }
           B.shake = S.fx ? 11 : 0;
           triggerHitstop(44);
-          b1Sfx('sting');
-          burst(act.target.x, act.target.y - 56, '#9cff5c', 26);
-          B.fx.push({ ring: 84, life: 0.36, max: 0.36, x: act.target.x, y: act.target.y - 56, col: '#a8ff5c', vx: 0, vy: 0 });
-          label(act.target, '☠ Briar Sting!', '#a8ff64', true);
+          if (u.type === 49) b2Sfx('bone_hit'); else b1Sfx('sting');
+          burst(act.target.x, act.target.y - 56, u.type === 49 ? '#d3f6ff' : '#9cff5c', 26);
+          B.fx.push({ ring: 84, life: 0.36, max: 0.36, x: act.target.x, y: act.target.y - 56, col: u.type === 49 ? '#d3f6ff' : '#a8ff5c', vx: 0, vy: 0 });
+          label(act.target, u.type === 49 ? '🦴 Bone Lance!' : u.type === 37 ? '☠ Sunlance!' : '☠ Briar Sting!', u.type === 49 ? '#d3f6ff' : u.type === 37 ? '#ffda4a' : '#a8ff64', true);
         }
       }
     } else if (act.phase === 'strike') {
@@ -6780,12 +7456,83 @@ function stepBiome1Act(dt) {
     }
     return;
   }
+  if (act.kind === 'egg_hatch') {
+    B.watch = u.x;
+    if (!act.hatched && act.t >= 0.44) {
+      act.hatched = true;
+      u._dbgPose = 'hit'; // Show Hatched Empty Shell sprite!
+      burst(u.x, u.y - 36, '#78ffe8', 32);
+      if (typeof spawnSparks === 'function') spawnSparks(u.x, u.y - 42, '#c8fff8', 18, 210);
+      const sp = spawnBiome1Summon(u, 59, u.x + u.dir * 26);
+      if (sp) {
+        sp.at = (u.at || 0) + 1; // Acts immediately right after hatching!
+      }
+      b2Sfx('web_hit');
+    }
+    if (act.t >= act.dur) {
+      u.hp = 0; // Empty egg shell vanishes cleanly
+      u._dbgPose = '';
+      B.b1Act = null; B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.35;
+    }
+    return;
+  }
+
+  if (act.kind === 'spiderling_rush') {
+    B.watch = u.x;
+    if (act.phase === 'run') {
+      const spd = 820;
+      const dx = act.stopX - u.x;
+      const step = Math.sign(dx) * Math.min(Math.abs(dx), spd * dt);
+      u.x = clamp(u.x + step, 34, worldW() - 34);
+      u.y = floorAt(u.x);
+      u.dir = dx >= 0 ? 1 : -1;
+      u.moving = 1;
+      u._jumpY = Math.abs(Math.sin(act.t * 22)) * 12;
+      if (Math.abs(act.stopX - u.x) < 14 || act.t > 1.8) {
+        act.phase = 'bite'; act.t = 0; u.kick = 1; u._dbgPose = 'attack'; u._jumpY = 26;
+        if (!act.hitDone && act.target && act.target.hp > 0) {
+          act.hitDone = true;
+          const defEff = act.target.wither > 0 ? act.target.def * 0.75 : act.target.def;
+          const dmg = Math.max(12, Math.round(mitigateDef(u.atk * 1.32, defEff)));
+          damage(act.target, dmg, u);
+          act.target.poison = Math.max(act.target.poison || 0, 2);
+          act.target.dot = Math.max(act.target.dot || 0, Math.max(8, Math.round(u.atk * 0.18)));
+          B.shake = S.fx ? 12 : 0;
+          triggerHitstop(42);
+          burst(act.target.x, act.target.y - 44, '#78ffe8', 24);
+          label(act.target, '🕷️ Spider Bite −' + dmg, '#78ffe8', true);
+          b2Sfx('bone_hit');
+        }
+      }
+    } else if (act.phase === 'bite') {
+      u._jumpY = Math.max(0, 26 * (1 - act.t / 0.22));
+      if (act.t >= 0.24) { act.phase = 'hop'; act.t = 0; u._dbgPose = ''; }
+    } else if (act.phase === 'hop') {
+      const p = clamp(act.t / 0.28, 0, 1);
+      u.x = act.stopX + (act.hopBackX - act.stopX) * p;
+      u.y = floorAt(u.x);
+      u._jumpY = Math.sin(p * Math.PI) * 34;
+      if (p >= 1) {
+        u.x = act.hopBackX; u.y = floorAt(u.x); u._jumpY = 0; u.moving = 0;
+        u.dir = act.target && act.target.x >= u.x ? 1 : -1;
+        B.b1Act = null; B.state = 'wait'; B.elapsed = 0; B.waitHold = 0.30;
+      }
+    }
+    return;
+  }
 }
 
 function onBiome1Blast(p) {
   if (!p || !p.b1Effect) return;
+  if (p.b1Effect === 'none') return;
   const eff = p.b1Effect, x = p.x, y = p.y, rad = (p.rad || 84) * 1.15;
-  if (eff === 'sap_zone') {
+  if (eff === 'rune_zone') {
+    if (!B.sapZones) B.sapZones = [];
+    B.sapZones.push({ x, rad: 96, turns: 3, t: 0, team: actor()?.team, rune: true });
+    if (B.sapZones.length > 3) B.sapZones.shift();
+    burst(x, y, '#6ef2ff', 26);
+  }
+  if (eff === 'sap_zone' || eff === 'molten_resin') {
     if (!B.sapZones) B.sapZones = [];
     B.sapZones.push({ x, rad: 96, turns: 3, t: 0 });
     if (B.sapZones.length > 3) B.sapZones.shift();
@@ -6810,13 +7557,35 @@ function onBiome1Blast(p) {
     } else if (eff === 'briar_snare' || eff === 'briar_snare_light') {
       v.snared = Math.max(v.snared || 0, 1);
       v.sp = Math.max(0, (v.sp || 0) - (eff === 'briar_snare' ? 18 : 10));
-      label(v, '🌿 Briar Snare!', '#7dff7a', eff === 'briar_snare');
+      v._snareKind = p.b1Proj === 'web' ? 'web' : 'briar';
+            label(v, v._snareKind === 'web' ? '🕸️ Web Snare!' : '🌿 Briar Snare!', v._snareKind === 'web' ? '#dff8ff' : '#7dff7a', eff === 'briar_snare');
     } else if (eff === 'moon_dust') {
       v.moonDust = Math.max(v.moonDust || 0, 1);
       label(v, '🦋 Moonscale Dust!', '#c8a6ff');
     } else if (eff === 'dew_splash') {
       if (v.scorch) { v.scorch = 0; v.poison = 0; }
       burst(v.x, v.y - 30, '#7ceeff', 16);
+    } else if (eff === 'sun_scorch' || eff === 'sun_hex' || eff === 'molten_resin') {
+      // burn damage only ticks while poison is running, so a scorch sets both
+      v.poison = Math.max(v.poison || 0, 2); v.scorch = true;
+      v.dot = Math.max(v.dot || 0, Math.max(10, Math.round(_srcAtk * (eff === 'sun_hex' ? 0.22 : 0.24))));
+      if (eff === 'sun_hex') { v.frailty = Math.max(v.frailty || 0, 2); v.frailtyPct = 0.28; }
+      label(v, eff === 'sun_hex' ? '\u2600\uFE0F Sun Hex!' : eff === 'molten_resin' ? '\u{1F525} Molten Resin!' : '\u{1F525} Sun Scorch!', eff === 'sun_hex' ? '#ffe066' : '#ffb838');
+    } else if (eff === 'sonic_chime') {
+      v.moonDust = Math.max(v.moonDust || 0, 1);
+      v.sp = Math.max(0, (v.sp || 0) - 20);
+      v.at = (v.at || 0) + 18;
+      label(v, '\u{1F514} Sonic Delay!', '#ffdf6e');
+    } else if (eff === 'gravity_hex') {
+      v.frailty = Math.max(v.frailty || 0, 2); v.frailtyPct = 0.30;
+      v.sp = Math.max(0, (v.sp || 0) - 18);
+      label(v, '🌀 Gravity Hex!', '#7effe0');
+    } else if (eff === 'rune_shatter') {
+      v.wither = Math.max(v.wither || 0, 2);
+      label(v, '💥 Armor Shatter!', '#68f2ff');
+    } else if (eff === 'rune_zone') {
+      v.wither = Math.max(v.wither || 0, 2);
+      label(v, '🏛️ Rune Rift!', '#6ef2ff');
     }
   }
 }
@@ -6849,6 +7618,9 @@ function onBiome1PostDamage(v, dealt, attacker) {
 
 function onBiome1TurnStart(u) {
   if (!u) return;
+  b3TurnStart(u);
+  u._castDelay = 0;
+  if (u.hp <= 0) return;
   u._didLeapThisTurn = false;
   u._b1Turns = (u._b1Turns || 0) + 1;
   if (u._b1Cd) {
@@ -6856,8 +7628,6 @@ function onBiome1TurnStart(u) {
   }
   if (u.ironCurl > 0) { u.ironCurl--; if (u.ironCurl <= 0) u._curled = false; }
   if (u.thornGuard > 0) u.thornGuard--;
-  if (u.snared > 0) u.snared--;
-  if (u.moonDust > 0) u.moonDust--;
   if (u.dewBubble > 0) {
     u.dewBubble--;
     if (u.dewBubble <= 0 && u.hp > 0 && u.hp < u.max) {
@@ -6878,19 +7648,19 @@ function onBiome1TurnStart(u) {
       for (let z of B.sapZones) z.turns--;
       B.sapZones = B.sapZones.filter(z => z.turns > 0);
     }
-    const inSap = B.sapZones.some(z => Math.abs(u.x - z.x) < z.rad);
+    const inSap = B.sapZones.find(z => z.team !== u.team && Math.abs(u.x - z.x) < z.rad);
     if (inSap && !ENEMY_3STATE?.[u.type]?.flying) {
-      b1Sfx('sap');
+      if (inSap.rune) b2Sfx('rune_hit'); else b1Sfx('sap');
       const sapDmg = Math.max(8, Math.round(8 + (stage % 13) * 1.1));
       damage(u, sapDmg, null);
-      label(u, '🍯 Sticky Sap −' + sapDmg, '#ffbe32');
+      label(u, (inSap.rune ? '💠 Rune Rift −' : '🍯 Sticky Sap −') + sapDmg, inSap.rune ? '#6ef2ff' : '#ffbe32');
     }
   }
   if (u.npc && isBiome1Ai(u)) biome1TacticalMove(u);
 }
 
 function isInSapZone(x) {
-  return !!(B && B.sapZones && B.sapZones.some(z => Math.abs(x - z.x) < z.rad));
+  return !!(B && B.sapZones && B.sapZones.some(z => Math.abs(x - z.x) < z.rad)) || (typeof isInMire === 'function' && isInMire(x));
 }
 
 function unitAuraMetrics(u) {
@@ -6908,10 +7678,87 @@ function unitAuraMetrics(u) {
   return { cx: u.x, cy: u.y - (u.size || 0.42) * 145, rx: 68, ry: 74 };
 }
 
+// One coil of the snare. Its far side is drawn faintly and its near side bright, so it reads as wrapped round
+// spider silk: an orb web spread over the body, guy lines pinned to the ground, a few wraps round the legs
+function drawWebSnare(u, m, t) {
+  const grow = Math.min(1, (t - u._snareAt) / 0.3), R = clamp(m.rx * 1.05, 52, 92) * grow, cx = u.x, cy = Math.min(m.cy + 12, u.y - 34);
+  const N = 10, spoke = k => { const a = k * Math.PI * 2 / N + 0.2, r = R * (0.86 + 0.2 * Math.abs(Math.sin(k * 2.7))); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [wide, col, al] of [[4.2, '#3a4c66', 0.45], [1.7, '#f4fbff', 0.92]]) {
+    ctx.lineWidth = wide; ctx.strokeStyle = col; ctx.globalAlpha = al;
+    ctx.beginPath();
+    for (let k = 0; k < N; k++) { const [x, y] = spoke(k); ctx.moveTo(cx, cy); ctx.lineTo(x, y); }
+    for (const f of [0.28, 0.52, 0.76, 0.97]) for (let k = 0; k < N; k++) {
+      const [ax, ay] = spoke(k), [bx, by] = spoke(k + 1);
+      ctx.moveTo(cx + (ax - cx) * f, cy + (ay - cy) * f);
+      ctx.quadraticCurveTo(cx + ((ax + bx) / 2 - cx) * f * 0.78, cy + ((ay + by) / 2 - cy) * f * 0.78, cx + (bx - cx) * f, cy + (by - cy) * f);
+    }
+    for (const s of [-1, 1]) { const [x, y] = spoke(s < 0 ? 4 : 1); ctx.moveTo(x, y); const gx = clamp(cx + s * R * 1.35, 2, worldW() - 2); ctx.lineTo(gx, floorAt(gx) + 3); }
+    for (let k = 0; k < 4; k++) { const y = u.y - 6 - k * 9, w = R * (0.5 - k * 0.04); ctx.moveTo(cx - w, y - 4 + Math.sin(k * 3) * 3); ctx.quadraticCurveTo(cx, y + 9, cx + w, y - 2); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4);
+  for (let k = 0; k < N; k += 2) { const [x, y] = spoke(k); fxGlint(cx + (x - cx) * 0.76, cy + (y - cy) * 0.76, 6, '#eafcff', t); }
+  ctx.restore();
+}
+function drawSnare(u, m, t) {
+  if (u._snareAt == null) u._snareAt = t;
+  if (u._snareKind === 'web') return drawWebSnare(u, m, t);
+  const grow = Math.min(1, (t - u._snareAt) / 0.45);
+  const half = clamp(m.rx * 0.6, 30, 62), tall = clamp(u.y - m.cy, 46, 110) * grow;
+  const base = u.y + 2, squeeze = 1 + Math.sin(t * 6) * 0.04;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // roots gripping the ground
+  ctx.strokeStyle = '#2f5a22';
+  for (let k = -3; k <= 3; k++) {
+    if (!k) continue;
+    ctx.lineWidth = 7 - Math.abs(k);
+    ctx.beginPath();
+    ctx.moveTo(u.x + k * half * 0.2, base - 8);
+    ctx.quadraticCurveTo(u.x + k * half * 0.34, base - 2, u.x + k * half * 0.52 * grow, floorAt(clamp(u.x + k * half * 0.52, 2, worldW() - 2)) + 4);
+    ctx.stroke();
+  }
+  const coil = (phase, front) => {
+    ctx.beginPath();
+    let drawing = false;
+    for (let i = 0; i <= 44; i++) {
+      const f = i / 44, a = f * Math.PI * 3.4 + phase + t * 0.6;
+      const near = Math.sin(a) > 0;
+      if (near !== front) { drawing = false; continue; }
+      const x = u.x + Math.cos(a) * half * squeeze * (1 - f * 0.22), y = base - f * tall + Math.sin(a) * 7;
+      if (drawing) ctx.lineTo(x, y); else { ctx.moveTo(x, y); drawing = true; }
+    }
+  };
+  for (const phase of [0, Math.PI]) {
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = '#24461c'; ctx.lineWidth = 5; coil(phase, false); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#1d3a14'; ctx.lineWidth = 10; coil(phase, true); ctx.stroke();
+    ctx.strokeStyle = '#4f9a34'; ctx.lineWidth = 6; coil(phase, true); ctx.stroke();
+    ctx.strokeStyle = '#b6f57a'; ctx.lineWidth = 1.8; coil(phase, true); ctx.stroke();
+    // thorns and leaves along the near side
+    for (let i = 3; i <= 44; i += 5) {
+      const f = i / 44, a = f * Math.PI * 3.4 + phase + t * 0.6;
+      if (Math.sin(a) <= 0.15) continue;
+      const x = u.x + Math.cos(a) * half * squeeze * (1 - f * 0.22), y = base - f * tall + Math.sin(a) * 7;
+      ctx.fillStyle = '#e9dca0';
+      ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + (i % 2 ? 3 : -3), y - 11); ctx.lineTo(x + 4, y); ctx.fill();
+      if (i % 10 === 3) {
+        ctx.fillStyle = '#7fd24c';
+        ctx.beginPath(); ctx.ellipse(x + (Math.cos(a) > 0 ? 9 : -9), y - 2, 9, 4.2, Math.cos(a) > 0 ? -0.6 : 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+  light(u.x, base - tall * 0.45, half * 1.5, '#7dff7a33');
+}
+
 function drawBiome1Overlay(t) {
   // 1. Soft-blended organic Sticky Sap Puddles (no hard borders!)
   if (B.sapZones && B.sapZones.length) {
     for (let z of B.sapZones) {
+      if (z.rune) { drawB4Rift(z, t); continue; }
+      if (B.biomeIdx === 2) { drawB3Goo(z, t); continue; }
       ctx.save();
       // Soft feathered amber glow pool melting into the terrain contour
       for (let pass = 0; pass < 2; pass++) {
@@ -7024,7 +7871,7 @@ function drawBiome1Overlay(t) {
     }
 
     // Thorn Guard: properly-sized emerald-gold thorny vine shield ring fitting the beetle!
-    if (u.thornGuard > 0) {
+    if (u.thornGuard > 0 && u.type !== 34) { // the Matriarch wears her own honeycomb ward instead
       ctx.save();
       const rx = m.rx * 1.14, ry = m.ry * 1.06;
       ctx.translate(m.cx, m.cy);
@@ -7066,23 +7913,9 @@ function drawBiome1Overlay(t) {
       ctx.restore();
     }
 
-    // Briar Snare vines wrapped around rooted feet
-    if (u.snared > 0) {
-      ctx.save();
-      ctx.strokeStyle = '#3f8a36'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-      for (let k = -1; k <= 1; k++) {
-        ctx.beginPath();
-        ctx.moveTo(u.x - 28, u.y - 4 + k * 6);
-        ctx.quadraticCurveTo(u.x, u.y - 26 + k * 8 + sin(t * 5 + k) * 3, u.x + 28, u.y - 6 + k * 5);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = '#9cff7a'; ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(u.x - 24, u.y - 10);
-      ctx.quadraticCurveTo(u.x, u.y - 28, u.x + 24, u.y - 10);
-      ctx.stroke();
-      ctx.restore();
-    }
+    // Snared: thorned vines break out of the ground and coil up round the body
+    if (u.snared > 0) drawSnare(u, m, t);
+    else u._snareAt = null;
 
     // Moonscale Dust shimmering lavender motes
     if (u.moonDust > 0) {

@@ -193,7 +193,7 @@ function getHelmSprite(id){
  const k=helmKey(id);
  if(!k)return null;
  if(!EQUIP_SPRITES.helms[k]){
-  EQUIP_SPRITES.helms[k]=equipImage('images/equip/helms/'+k+'.png?v=atlas156');
+  EQUIP_SPRITES.helms[k]=equipImage('images/equip/helms/'+k+'.png?v=atlas172');
  }
  return EQUIP_SPRITES.helms[k];
 }
@@ -206,7 +206,7 @@ function getBodySprite(id){
  const k=bodyKey(id);
  if(!k)return null;
  if(!EQUIP_SPRITES.body[k]){
-  EQUIP_SPRITES.body[k]=equipImage('images/equip/body/'+k+'.png?v=atlas156');
+  EQUIP_SPRITES.body[k]=equipImage('images/equip/body/'+k+'.png?v=atlas172');
  }
  return EQUIP_SPRITES.body[k];
 }
@@ -219,7 +219,7 @@ function getGlovesSprite(id){
  const k=glovesKey(id);
  if(!k)return null;
  if(!EQUIP_SPRITES.gloves[k]){
-  EQUIP_SPRITES.gloves[k]=equipImage('images/equip/gloves/'+k+'.png?v=atlas156');
+  EQUIP_SPRITES.gloves[k]=equipImage('images/equip/gloves/'+k+'.png?v=atlas172');
  }
  return EQUIP_SPRITES.gloves[k];
 }
@@ -232,7 +232,7 @@ function getBootsSprite(id){
  const k=bootsKey(id);
  if(!k)return null;
  if(!EQUIP_SPRITES.boots[k]){
-  EQUIP_SPRITES.boots[k]=equipImage('images/equip/boots/'+k+'.png?v=atlas156');
+  EQUIP_SPRITES.boots[k]=equipImage('images/equip/boots/'+k+'.png?v=atlas172');
  }
  return EQUIP_SPRITES.boots[k];
 }
@@ -491,7 +491,7 @@ function getFittedHelm(id,im){
  const g=Math.min(172/iw,190/ih),f=HELM_FIT[key]||{s:g,u:.5,v:.60,x:0,y:-45,face:[.86,0,0]};
  const w=iw*f.s,h=ih*f.s,x=f.x-f.u*w,y=f.y-f.v*h,L=f.lining,[k,fx,fy]=f.face||[1,0,0];
  return _helmFits[key]={cv:_bakeGear(key,im,w,h,f.flipX),x,y,w,h,rot:f.rot||0,size:f.size||1,heavy:!!f.heavy,dx:f.dx||0,wide:f.wide||0,crop:f.cropAntennae!==false,open:!!f.open,face:k,fx,fy,brim:f.brim||0,ear:f.ear||[-120,120],jaw:f.jaw||(L?16:70),
-  masks:f.masks||null,inner:f.inner||null,lining:L?[x+L[0]*w,y+L[1]*h,L[2]*w,L[3]*h]:null};
+  masks:f.masks||null,inner:f.inner||null,dark:!!f.dark,lining:L?[x+L[0]*w,y+L[1]*h,L[2]*w,L[3]*h]:null};
 }
 // A hood worn with a cloak: its own shoulder cape is inside the cloak, so only the hooded head shows. It sits in front of the cloak's collar just as
 // the bare head does (the collar's back rim passes BEHIND it) and closes in a round, inked hem under the chin. Head-local units; tuck = [left x, right x, hem y].
@@ -1275,7 +1275,7 @@ function _drawHeroRig(c,x,y,size,t,opt,rig){
  const hPal=helm?_weaponAuraPalette(helmRank,helmRar):null;
  glow(mPal,drawMask);
  glow(hPal,drawHelm);
- if(helm?.inner)inHead(1,()=>{const p=helm.inner,g=c.createLinearGradient(0,-22,0,10);g.addColorStop(0,'#1b120e');g.addColorStop(1,skin[1]);c.fillStyle=g; // hollow above, shaded neck below
+ if(helm?.inner)inHead(1,()=>{const p=helm.inner,g=c.createLinearGradient(0,-22,0,10);g.addColorStop(0,'#1b120e');g.addColorStop(1,helm.dark?'#1b120e':skin[1]);c.fillStyle=g; // hollow above, shaded neck below (dark: closed visors show no neck)
   c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill();});
  if(helm?.lining)inHead(1,()=>{const [lx,ly,lw,lh]=helm.lining;if(hoodTucked){c.beginPath();hoodHem(c,helmKey(helmId));c.lineTo(300,-400);c.lineTo(-300,-400);c.closePath();c.clip();}c.fillStyle='#1b120e';c.beginPath();c.ellipse(lx,ly,lw,lh,0,0,Math.PI*2);c.fill();});
  const cropAnt=!!(helm&&helm.crop), capOn=cropAnt&&!!rig.headCap?.naturalWidth;
@@ -1495,7 +1495,7 @@ function wearNow(targetSlot=-1){
  drawBag()
 }function tab(n){category=n;bagPage=0;filterSlot=-1;selection=-1;merch='';drawBag()}
 function itemsHere(){
- let list=screen===1?ITEM_CATALOG.filter(c=>c.source==='market'||c.source==='arena').map(c=>c.cid):S.bag.filter(i=>screen===2||category===4||filterSlot>=0||!inUse(i))
+ let list=screen===1?mkStock().list.slice():S.bag.filter(i=>screen===2||category===4||filterSlot>=0||!inUse(i))
  if(screen===0&&[0,3].includes(category)&&filterSlot===-1){const consIds=CONSUMABLE_CATALOG.filter(c=>getCons(c.id)>0).map(c=>-1000-c.idx);const ownedMats=MAT_CATALOG.filter(m=>getMat(m.id)>0).map(m=>-3-m.idx);const oreEntry=(S.o||0)>0?[-2]:[];list=[...consIds,...oreEntry,...ownedMats,...list]}
  if(screen===1&&category===5)list=CONSUMABLE_CATALOG.map(c=>-1000-c.idx)
  else if(screen===1){

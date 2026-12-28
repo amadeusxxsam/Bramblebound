@@ -7,7 +7,8 @@
   const DBG = window.DBG = {
     open: false,
     tab: 0,
-    freeCast: true,
+    freeCast: true,       // in the hidden stage
+    freeCastBattle: false, // in normal battles: off until you switch it on in the drawer
     rankMode: 'max', // 'max' | 1 | 2 | 3
     dummyAttacks: false,
   };
@@ -136,6 +137,8 @@
   `;
   document.head.appendChild(style);
 
+  const freeCast = () => !!B && (B.isDebugDummy ? DBG.freeCast : DBG.freeCastBattle);
+
   function getDebugRank(id) {
     const sk = skillById(id);
     if (!sk) return 1;
@@ -253,10 +256,51 @@
     { type: 20, name: 'Hollow Hive-Mother', icon: '🪵', role: 'Summoner',   def: 6, atk: 15, size: 0.47, kind: 4 },
     { type: 21, name: 'Burr Mite',          icon: '🌰', role: 'Swarmer',    def: 2, atk: 12, size: 0.36, kind: 4 },
     { type: 4,  name: 'Mossback (Boss)',    icon: '👑', role: 'Boss',       def: 7, atk: 18, size: 0.57, kind: 4, boss: true },
+    { type: 23, name: 'Mireback Snail',     icon: '🐌', role: 'B2 Tank',    def: 9, atk: 17, size: 0.46, kind: 4 },
+    { type: 24, name: 'Puffcap Lobber',     icon: '🍄', role: 'B2 Artill.', def: 5, atk: 18, size: 0.44, kind: 6 },
+    { type: 25, name: 'Glimmerdarter',      icon: '🪰', role: 'B2 Flier',   def: 4, atk: 16, size: 0.42, kind: 7 },
+    { type: 26, name: 'Bogsnapper',         icon: '🦞', role: 'B2 Bruiser', def: 9, atk: 18, size: 0.46, kind: 4 },
+    { type: 27, name: 'Lanternfly Mystic',  icon: '🏮', role: 'B2 Hexer',   def: 5, atk: 18, size: 0.44, kind: 9 },
+    { type: 28, name: 'Fenleech Siphon',    icon: '🧪', role: 'B2 Drain',   def: 5, atk: 16, size: 0.43, kind: 6 },
+    { type: 29, name: 'Cauldron Toadbug',   icon: '🐸', role: 'B2 Siege',   def: 7, atk: 18, size: 0.46, kind: 6 },
+    { type: 30, name: 'Will-o-Midge',       icon: '🦋', role: 'B2 Flier',   def: 4, atk: 17, size: 0.42, kind: 9 },
+    { type: 31, name: 'Mycelium Mantis',    icon: '🦗', role: 'B2 Assassin',def: 6, atk: 19, size: 0.45, kind: 6 },
+    { type: 32, name: 'Broodshroom Matron', icon: '🦀', role: 'B2 Summon',  def: 8, atk: 17, size: 0.48, kind: 6 },
+    { type: 33, name: 'Sporeling Puff',     icon: '🫧', role: 'B2 Swarm',   def: 3, atk: 14, size: 0.36, kind: 6 },
+    { type: 22, name: 'Sporewick Sovereign (B2 Boss)', icon: '👑', role: 'B2 Boss', def: 9, atk: 20, size: 0.59, kind: 6, boss: true },
+    { type: 35, name: 'Amberback Scarab',   icon: '🪲', role: 'B3 Tank',    def: 10, atk: 19, size: 0.46, kind: 4 },
+    { type: 36, name: 'Honeycomb Mortar',   icon: '🍯', role: 'B3 Artill.', def: 6,  atk: 20, size: 0.45, kind: 2 },
+    { type: 37, name: 'Sunlance Hornet',    icon: '🐝', role: 'B3 Flier',   def: 5,  atk: 18, size: 0.42, kind: 2 },
+    { type: 38, name: 'Canyon Antlion',     icon: '🏜️', role: 'B3 Bruiser', def: 10, atk: 20, size: 0.46, kind: 4 },
+    { type: 39, name: 'Pollen Weaver',      icon: '☀️', role: 'B3 Hexer',   def: 6,  atk: 20, size: 0.44, kind: 9 },
+    { type: 40, name: 'Nectar Apothecary',  icon: '🧪', role: 'B3 Healer',  def: 6,  atk: 18, size: 0.43, kind: 7 },
+    { type: 41, name: 'Resin Crusher',      icon: '🔥', role: 'B3 Siege',   def: 8,  atk: 20, size: 0.47, kind: 3 },
+    { type: 42, name: 'Gilded Cicada',      icon: '🔔', role: 'B3 Flier',   def: 5,  atk: 19, size: 0.42, kind: 9 },
+    { type: 43, name: 'Sunblade Mantis',    icon: '⚔️', role: 'B3 Assassin',def: 7,  atk: 21, size: 0.45, kind: 4 },
+    { type: 44, name: 'Waxguard Sentinel',  icon: '🛡️', role: 'B3 Summon',  def: 9,  atk: 19, size: 0.48, kind: 4 },
+    { type: 45, name: 'Honey Mite',         icon: '🍯', role: 'B3 Swarm',   def: 4,  atk: 16, size: 0.36, kind: 2 },
+    { type: 34, name: 'Honeybolt Matriarch (B3 Boss)', icon: '👑', role: 'B3 Boss', def: 11, atk: 22, size: 0.59, kind: 2, boss: true },
+    { type: 47, name: 'Runestone Golem',    icon: '🪨', role: 'B4 Tank',    def: 12, atk: 21, size: 0.47, kind: 4 },
+    { type: 48, name: 'Obelisk Mortar',     icon: '🗿', role: 'B4 Artill.', def: 7,  atk: 22, size: 0.45, kind: 9 },
+    { type: 49, name: 'Bonewing Striker',   icon: '🦴', role: 'B4 Flier',   def: 6,  atk: 20, size: 0.42, kind: 7 },
+    { type: 50, name: 'Tombguard Beetle',   icon: '🪲', role: 'B4 Bruiser', def: 11, atk: 22, size: 0.46, kind: 4 },
+    { type: 51, name: 'Cursed Mint-Totem',  icon: '🗿', role: 'B4 Hexer',   def: 7,  atk: 22, size: 0.44, kind: 9 },
+    { type: 52, name: 'Reliquary Wisp-Monk',icon: '🏺', role: 'B4 Healer',  def: 7,  atk: 20, size: 0.43, kind: 7 },
+    { type: 53, name: 'Monolith Crusher',   icon: '🏛️', role: 'B4 Siege',   def: 10, atk: 23, size: 0.48, kind: 3 },
+    { type: 54, name: 'Lantern Phantom',    icon: '👻', role: 'B4 Flier',   def: 6,  atk: 21, size: 0.42, kind: 9 },
+    { type: 55, name: 'Cryptweaver Spider', icon: '🕷️', role: 'B4 Brood',   def: 8,  atk: 22, size: 0.45, kind: 6 },
+    { type: 56, name: 'Ossuary Caller',     icon: '💀', role: 'B4 Summon',  def: 10, atk: 21, size: 0.47, kind: 9 },
+    { type: 57, name: 'Skullmite',          icon: '💀', role: 'B4 Swarm',   def: 4,  atk: 18, size: 0.36, kind: 4 },
+    { type: 58, name: 'Spider Egg Sac',     icon: '🥚', role: 'B4 Egg',     def: 2,  atk: 10, size: 0.35, kind: 6 },
+    { type: 59, name: 'Crypt Spiderling',   icon: '🕷️', role: 'B4 Runner',  def: 3,  atk: 19, size: 0.35, kind: 6 },
+    { type: 46, name: 'Hexcoil Warden (B4 Boss)', icon: '👑', role: 'B4 Boss', def: 13, atk: 24, size: 0.59, kind: 9, boss: true },
   ];
 
   window.dbgSpawnBiome1 = function(typeId) {
     if (!B) return;
+    if (typeId === 22 && typeof chime === 'function') chime('boss2_idle');
+    if (typeId === 34 && typeof chime === 'function') chime('boss3_idle');
+    if (typeId === 46 && typeof chime === 'function') chime('boss4_idle');
     const spec = BIOME1_ROSTER.find(e => e.type === typeId) || BIOME1_ROSTER[0];
     const hero = B.units[0];
     if (hero) { hero.hp = hero.max; hero.rage = 100; hero.sp = hero.sta; hero.cd = {}; }
@@ -358,8 +402,10 @@
   };
 
   window.dbgToggleFree = function() {
-    DBG.freeCast = !DBG.freeCast;
-    if (DBG.freeCast && B && !actor().npc) {
+    if (!B) return;
+    const key = B.isDebugDummy ? 'freeCast' : 'freeCastBattle';
+    DBG[key] = !DBG[key];
+    if (freeCast() && !actor().npc) {
       const u = actor();
       u.rage = 100; u.sp = u.sta; u.cd = {};
     }
@@ -383,7 +429,7 @@
     if (!ready()) return;
     const sk = skillById(id);
     const u = actor();
-    if (DBG.freeCast) {
+    if (freeCast()) {
       u.cd[id] = 0;
       u.sp = u.sta;
       if (sk?.kind === 'ultimate') u.rage = 100;
@@ -446,7 +492,7 @@
         <div class="dbg-head">
           <div class="dbg-tabs">${tabsHtml}</div>
           <div class="dbg-tools">
-            <button class="dbg-pill${DBG.freeCast ? ' on' : ''}" onclick="dbgToggleFree()">⚡ Free Cast: ${DBG.freeCast ? 'ON' : 'OFF'}</button>
+            <button class="dbg-pill${freeCast() ? ' on' : ''}" onclick="dbgToggleFree()">⚡ Free Cast: ${freeCast() ? 'ON' : 'OFF'}</button>
             <button class="dbg-pill warn" onclick="dbgCycleRank()">${rankLabel}</button>
             <button class="dbg-pill" onclick="dbgSpawnFodder()">+ 1 HP Foe</button>
             <button class="dbg-pill" onclick="dbgCycleBiome()">🗺 Next Biome</button>
@@ -457,7 +503,7 @@
         <div class="dbg-grid">${gridHtml}</div>
         <div class="dbg-b1-box">
           <div class="dbg-b1-row">
-            <span class="dbg-b1-label">🌿 Biome 1 Solo (999 HP):</span>
+            <span class="dbg-b1-label">🌿 Monsters Solo (999 HP):</span>
             ${BIOME1_ROSTER.map(e => {
               const isSel = B.units.some(x => x.npc && x.hp > 0 && x.type === e.type);
               return `<button class="dbg-b1-btn${e.boss ? ' boss' : ''}${isSel ? ' sel' : ''}" onclick="dbgSpawnBiome1(${e.type})" title="Respawn ${e.name} alone at 999 HP (${e.role})">${e.icon} ${e.name}</button>`;
@@ -496,7 +542,7 @@
     if (!B) return;
     const u = actor();
     if (B.isDebugDummy) B.wind = 0;
-    if (DBG.freeCast && u && !u.npc) {
+    if (freeCast() && u && !u.npc) {
       u.rage = 100;
       u.sp = u.sta;
       u.cd = {};
@@ -514,7 +560,7 @@
 
     if (isDebugSkillCast) {
       S.skills[rawId] = getDebugRank(rawId);
-      if (DBG.freeCast) {
+      if (freeCast()) {
         u.sp = u.sta;
         u.cd[rawId] = 0;
         if (skillById(rawId)?.kind === 'ultimate') u.rage = 100;
@@ -530,7 +576,7 @@
       B._dbgPickedSkill = -1;
     }
     // If an instant skill didn't end the turn, refill Rage/SP/CD immediately so you can chain-test!
-    if (B && B.state === 'ready' && !actor().npc && DBG.freeCast) {
+    if (B && B.state === 'ready' && !actor().npc && freeCast()) {
       const cur = actor();
       cur.sp = cur.sta;
       cur.rage = 100;

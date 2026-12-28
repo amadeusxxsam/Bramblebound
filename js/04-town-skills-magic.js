@@ -60,8 +60,8 @@ function house6(i,w,h,t){
 }
 const artSkills=[
  ['Starfall','Two arrows with a wide splash'],['Brushcloak','Dodge and gain 15 shield'],['Trail food','Heal 18 and advance your turn'],
- ['Meteor','Call down three falling meteors'],['Ice spires','Erupt from below and delay foes'],['Mana well','Heal 15 and gain 35 rage'],
- ['Dash','Charge to first contact and knock back'],['Bastion','Shield 45 and reflect damage'],['Resolve','Gain 30 shield and 25 rage'],
+ ['Meteor','Call down three falling meteors'],['Ice spires','Erupt from below and delay foes'],['Mana well','Heal 15 and gain 20 rage'],
+ ['Dash','Charge to first contact and knock back'],['Bastion','Shield 45 and reflect damage'],['Resolve','Gain 30 shield and 15 rage'],
  ['Briar lash','Drain a hit and apply venom'],['Sanctum','Shield all allies for 24'],['Bloom','Restore 32 health to all allies']
 ]
 function job6(i){return skillById(i)?.job??0}
@@ -71,18 +71,15 @@ function empower6(i,u,r){
  if(i===24||i===27)u.mirror=true
  if(i===25)heal(u,15)
  if(i===27||i===28)u.shield+=i===27?45:30
- if(i===25||i===28)u.rage=Math.min(100,u.rage+(i===25?35:25))
+ if(i===25||i===28)u.rage=Math.min(100,u.rage+(i===25?20:15))
  if(i===30||i===31)for(let a of alive())if(a.team===u.team){if(i===30)a.shield+=24;else heal(a,32)}
 }
-const rules6=[['Blitz','10s duel · +45% damage',1,6],['Tempest','Free-for-all · escalating damage',2,14],['Flare rush','5 waves · full rage start · 75% HP',3,20]]
-function events6(){
- return rules6.map(([name,info,m,s],j)=>btn(`<strong>${name}</strong><small>${info}</small>+4 tokens`,`start(${m},${s},${j+1})`)).join('')
-}
+
 function spectacle6(u,t){
  let c=ctx,cast=B.state==='cast',f=cast?B.elapsed/(actor()?.type===undefined?CAST_TIME:.24):0
  c.save()
  if((cast&&B.chosen!==-1)||(B.state==='ready'&&(B.chosen===-2||(B.chosen>=0&&skillById(B.chosen)?.kind!=='instant')))){
- let job=u.npc?0:(typeof S!=='undefined'?S.job:0),pal=['#5eff8a','#6efaff','#ffbe4f','#6effc4','#ff9624','#d45cff'],col=B.chosen===-2?'#ff8a24':u.npc?'#ff5878':(pal[job]||'#6af8ff')
+ let job=u.npc?0:kitOf(u).job||0,pal=['#5eff8a','#6efaff','#ffbe4f','#6effc4','#ff9624','#d45cff'],col=B.chosen===-2?'#ff8a24':u.npc?'#ff5878':(pal[job]||'#6af8ff')
  c.save();c.translate(u.x,u.y-5);c.scale(1,.28);let r=70+f*26+sin(t*6)*3
  c.strokeStyle=col;c.fillStyle=col+'22';c.lineWidth=3.4;c.shadowBlur=16;c.shadowColor=col;c.globalAlpha=.86
  if(job===0){ // Ranger: emerald compass-rose & feathered arrow crests
@@ -128,8 +125,9 @@ function spectacle6(u,t){
 }
 function pose6(a){
  if(!S.fx||a!==actor())return 0
- if(B.state==='cast')return sin(Math.PI*B.elapsed/.24)
- if(B.state==='ready'&&(B.charge||B.drag||a.npc))return .38*Math.min(1,B.elapsed*2)
+ if(B.state==='cast')return sin(Math.PI*Math.min(1,B.elapsed/.24))
+ // Mossback waits until it has chosen, so its wind-up sheet does not swap part way through
+ if(B.state==='ready'&&(B.charge||B.drag||a.npc&&(a.type!==4||B.aiIntent)))return .38*Math.min(1,B.elapsed*2)
  return 0
 }
 
@@ -187,7 +185,7 @@ function strike7(m,v,mult){
  let u=actor(),d=Math.max(5,Math.round(u.atk*(1+.16*(m.rank-1))*mult-v.def*.42))
  if(!u.npc)B.dealt+=Math.min(v.hp,Math.max(0,d-v.shield))
  damage(v,d);m.hit.add(v)
- if(v.mirror){v.mirror=false;damage(u,d*.45)}
+ if(v.mirror){v.mirror=false;damage(u,d*(v.mirrorPct||.45));v.mirrorPct=0}
  if(m.j===0){v.scorch=true;v.poison=2;v.dot=Math.ceil(u.atk*.28)}
  if(m.j===2)v.at+=42
  if(m.j===4){const x0=v.x;v.x=clamp(v.x+u.dir*50,26,worldW()-26);v.y=floorAt(v.x);v._slide=(v._slide||0)+x0-v.x;v.at+=24} // (_slide: he is seen sliding there)
@@ -254,7 +252,7 @@ function magicStep7(dt){
  }
  if(t>[1.14,1.68,1.36,1.55,m.stop?m.stop+.39:1.13][j]){
  if(m.hit.size&&!u.npc)B.hits++
- u.rage=Math.min(100,u.rage+(m.hit.size?24:10))
+ u.rage=Math.min(100,u.rage+(m.hit.size?10:4))
  B.state='wait';B.elapsed=0;B.magic=null
  }
 }

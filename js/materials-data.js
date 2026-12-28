@@ -144,6 +144,7 @@ const REFINED_RECIPES = [
 // BIOME 1 MONSTER ANATOMY DROP TABLES (Keyed by species[] index)
 // ============================================================================
 const MONSTER_DROP_TABLES = {
+  // Biome 1 — Bramblewood
   0:  { shared:{ id:'bramblewood_ore', min:2, max:3 }, common:{ id:'briar_carapace', chance:0.85, min:1, max:2 }, rares:[] }, // Thornback Bruiser
   15: { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'acorn_shell', chance:0.85, min:1, max:2 }, rares:[] }, // Acorn Lobber
   6:  { shared:{ id:'bramblewood_ore', min:1, max:1 }, common:{ id:'wasp_stinger', chance:0.82, min:1, max:2 }, rares:[{ id:'wasp_venom_sac', chance:0.32 }] }, // Thornwing
@@ -155,7 +156,58 @@ const MONSTER_DROP_TABLES = {
   19: { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'hex_silk_thread', chance:0.85, min:1, max:2 }, rares:[{ id:'weaver_fang', chance:0.30 }, { id:'void_silk', chance:0.18 }] }, // Bramble Weaver
   20: { shared:{ id:'bramblewood_ore', min:2, max:3 }, common:{ id:'hive_wax', chance:0.88, min:1, max:2 }, rares:[{ id:'royal_honeycore', chance:0.28 }, { id:'brood_amber', chance:0.22 }] }, // Hollow Hive-Mother
   21: { shared:{ id:'bramblewood_ore', min:1, max:1 }, common:{ id:'barbed_burr_spine', chance:0.75, min:1, max:1 }, rares:[] }, // Burr Mite
-  4:  { shared:{ id:'bramblewood_ore', min:3, max:5 }, common:{ id:'ancient_bark', chance:1.0, min:2, max:3 }, rares:[{ id:'moss_iron_core', chance:0.65 }, { id:'mossback_heartstone', chance:1.0 }], bossShard:true } // Mossback Boss
+  4:  { shared:{ id:'bramblewood_ore', min:3, max:5 }, common:{ id:'ancient_bark', chance:1.0, min:2, max:3 }, rares:[{ id:'moss_iron_core', chance:0.65 }, { id:'mossback_heartstone', chance:1.0 }], bossShard:true }, // Mossback Boss
+  // Biomes 2–8 Species (Thematic drops across all 22 species)
+  2:  { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'moth_dust', chance:0.85, min:1, max:2 }, rares:[{ id:'velvet_moth_wing', chance:0.34 }, { id:'rime_dew', chance:0.30 }] }, // Lunaflutter
+  3:  { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'acorn_shell', chance:0.82, min:1, max:2 }, rares:[{ id:'cinder_charcoal', chance:0.34 }, { id:'ember_dust', chance:0.24 }] }, // Cindergrub
+  5:  { shared:{ id:'bramblewood_ore', min:2, max:4 }, common:{ id:'wasp_stinger', chance:0.90, min:2, max:3 }, rares:[{ id:'wasp_venom_sac', chance:0.55 }, { id:'royal_honeycore', chance:0.35 }], bossShard:true }, // Ruby Queen
+  7:  { shared:{ id:'bramblewood_ore', min:1, max:3 }, common:{ id:'hive_wax', chance:0.85, min:1, max:2 }, rares:[{ id:'royal_honeycore', chance:0.32 }, { id:'amber_sap', chance:0.35 }] }, // Honeybolt
+  8:  { shared:{ id:'ironwood_ore',    min:1, max:3 }, common:{ id:'dew_carapace', chance:0.85, min:1, max:2 }, rares:[{ id:'crystal_dewdrop', chance:0.34 }, { id:'moss_iron_core', chance:0.25 }] }, // Reefclaw
+  9:  { shared:{ id:'ironwood_ore',    min:1, max:3 }, common:{ id:'hex_silk_thread', chance:0.85, min:1, max:2 }, rares:[{ id:'weaver_fang', chance:0.34 }, { id:'void_silk', chance:0.24 }] }, // Hexcoil
+  10: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'cinder_charcoal', chance:0.85, min:1, max:2 }, rares:[{ id:'volatile_amber', chance:0.32 }, { id:'ember_dust', chance:0.30 }] }, // Embertail
+  11: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'rime_dew', chance:0.85, min:1, max:2 }, rares:[{ id:'crystal_dewdrop', chance:0.34 }, { id:'moss_iron_core', chance:0.22 }] }, // Snowfang
+  12: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'ironcurl_plate', chance:1.0, min:2, max:3 }, rares:[{ id:'volatile_amber', chance:0.60 }, { id:'ancient_bark', chance:0.50 }], bossShard:true }, // Basalt King
+  13: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'ember_dust', chance:1.0, min:2, max:3 }, rares:[{ id:'velvet_moth_wing', chance:0.55 }, { id:'brood_amber', chance:0.50 }, { id:'void_silk', chance:0.40 }], bossShard:true }, // Dawnfire
+  22: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'spore_cap', chance:1.0, min:2, max:4 }, rares:[{ id:'biolume_gland', chance:0.75 }, { id:'crystal_dewdrop', chance:0.60 }, { id:'mossback_heartstone', chance:0.35 }], bossShard:true }, // Sporewick Sovereign (Biome 2 Boss)
+  23: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'ironcurl_plate', chance:0.86, min:1, max:2 }, rares:[{ id:'moss_iron_core', chance:0.34 }] }, // Mireback Snail
+  24: { shared:{ id:'bramblewood_ore', min:2, max:3 }, common:{ id:'spore_cap', chance:0.88, min:1, max:2 }, rares:[{ id:'biolume_gland', chance:0.34 }] }, // Puffcap Lobber
+  25: { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'dew_carapace', chance:0.84, min:1, max:2 }, rares:[{ id:'crystal_dewdrop', chance:0.35 }] }, // Glimmerdarter
+  26: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'ironcurl_plate', chance:0.86, min:1, max:2 }, rares:[{ id:'crystal_dewdrop', chance:0.32 }, { id:'moss_iron_core', chance:0.28 }] }, // Bogsnapper
+  27: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'moth_dust', chance:0.86, min:1, max:2 }, rares:[{ id:'biolume_gland', chance:0.35 }, { id:'lantern_glass', chance:0.28 }] }, // Lanternfly Mystic
+  28: { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'dew_carapace', chance:0.84, min:1, max:2 }, rares:[{ id:'venom_sap', chance:0.36 }, { id:'crystal_dewdrop', chance:0.28 }] }, // Fenleech Siphon
+  29: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'sticky_sap_glob', chance:0.86, min:1, max:2 }, rares:[{ id:'wasp_venom_sac', chance:0.34 }, { id:'volatile_amber', chance:0.25 }] }, // Cauldron Toadbug
+  30: { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'moth_dust', chance:0.86, min:1, max:2 }, rares:[{ id:'velvet_moth_wing', chance:0.35 }] }, // Will-o-Midge
+  31: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'hex_silk_thread', chance:0.86, min:1, max:2 }, rares:[{ id:'weaver_fang', chance:0.36 }, { id:'void_silk', chance:0.24 }] }, // Mycelium Mantis
+  32: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'spore_cap', chance:0.90, min:2, max:3 }, rares:[{ id:'biolume_gland', chance:0.42 }, { id:'brood_amber', chance:0.28 }] }, // Broodshroom Matron
+  33: { shared:{ id:'bramblewood_ore', min:1, max:1 }, common:{ id:'spore_cap', chance:0.78, min:1, max:1 }, rares:[] }, // Sporeling Puff
+  // Biome 3 — Ambersteppe Cliffs
+  34: { shared:{ id:'ironwood_ore',    min:4, max:6 }, common:{ id:'hive_wax', chance:1.0, min:2, max:4 }, rares:[{ id:'royal_honeycore', chance:0.80 }, { id:'volatile_amber', chance:0.65 }, { id:'brood_amber', chance:0.50 }], bossShard:true }, // Honeybolt Matriarch (Biome 3 Boss)
+  35: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'ironcurl_plate', chance:0.88, min:1, max:2 }, rares:[{ id:'volatile_amber', chance:0.36 }, { id:'moss_iron_core', chance:0.28 }] }, // Amberback Scarab
+  36: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'hive_wax', chance:0.88, min:1, max:2 }, rares:[{ id:'amber_sap', chance:0.38 }, { id:'volatile_amber', chance:0.28 }] }, // Honeycomb Mortar
+  37: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'wasp_stinger', chance:0.86, min:1, max:2 }, rares:[{ id:'wasp_venom_sac', chance:0.36 }, { id:'ember_dust', chance:0.25 }] }, // Sunlance Hornet
+  38: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'ironcurl_plate', chance:0.86, min:1, max:2 }, rares:[{ id:'cinder_charcoal', chance:0.35 }, { id:'moss_iron_core', chance:0.28 }] }, // Canyon Antlion
+  39: { shared:{ id:'ironwood_ore',    min:1, max:3 }, common:{ id:'hive_wax', chance:0.86, min:1, max:2 }, rares:[{ id:'ember_dust', chance:0.36 }, { id:'royal_honeycore', chance:0.24 }] }, // Pollen Weaver
+  40: { shared:{ id:'ironwood_ore',    min:1, max:3 }, common:{ id:'amber_sap', chance:0.88, min:1, max:2 }, rares:[{ id:'royal_honeycore', chance:0.34 }, { id:'crystal_dewdrop', chance:0.28 }] }, // Nectar Apothecary
+  41: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'sticky_sap_glob', chance:0.88, min:1, max:2 }, rares:[{ id:'volatile_amber', chance:0.38 }, { id:'cinder_charcoal', chance:0.26 }] }, // Resin Crusher
+  42: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'moth_dust', chance:0.86, min:1, max:2 }, rares:[{ id:'velvet_moth_wing', chance:0.36 }, { id:'ember_dust', chance:0.26 }] }, // Gilded Cicada
+  43: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'wasp_stinger', chance:0.88, min:1, max:2 }, rares:[{ id:'weaver_fang', chance:0.38 }, { id:'ember_dust', chance:0.30 }] }, // Sunblade Mantis
+  44: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'hive_wax', chance:0.90, min:2, max:3 }, rares:[{ id:'royal_honeycore', chance:0.40 }, { id:'brood_amber', chance:0.32 }] }, // Waxguard Sentinel
+  45: { shared:{ id:'bramblewood_ore', min:1, max:2 }, common:{ id:'amber_sap', chance:0.80, min:1, max:1 }, rares:[] }, // Honey Mite
+  // Biome 4 — Wildmint Ruins
+  46: { shared:{ id:'ironwood_ore',    min:5, max:7 }, common:{ id:'runic_dust', chance:1.0, min:2, max:4 }, rares:[{ id:'void_silk', chance:0.75 }, { id:'crystal_dewdrop', chance:0.65 }, { id:'moss_iron_core', chance:0.55 }], bossShard:true }, // Hexcoil Warden (Biome 4 Boss)
+  47: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'ironcurl_plate', chance:0.88, min:2, max:3 }, rares:[{ id:'moss_iron_core', chance:0.42 }, { id:'runic_dust', chance:0.32 }] }, // Runestone Golem
+  48: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'runic_dust', chance:0.88, min:1, max:3 }, rares:[{ id:'lantern_glass', chance:0.36 }, { id:'crystal_dewdrop', chance:0.28 }] }, // Obelisk Mortar
+  49: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'wasp_stinger', chance:0.86, min:1, max:2 }, rares:[{ id:'velvet_moth_wing', chance:0.36 }, { id:'runic_dust', chance:0.30 }] }, // Bonewing Striker
+  50: { shared:{ id:'ironwood_ore',    min:3, max:4 }, common:{ id:'ironcurl_plate', chance:0.88, min:1, max:3 }, rares:[{ id:'moss_iron_core', chance:0.38 }, { id:'weaver_fang', chance:0.30 }] }, // Tombguard Beetle
+  51: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'runic_dust', chance:0.90, min:1, max:2 }, rares:[{ id:'void_silk', chance:0.34 }, { id:'biolume_gland', chance:0.30 }] }, // Cursed Mint-Totem
+  52: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'rime_dew', chance:0.88, min:1, max:2 }, rares:[{ id:'crystal_dewdrop', chance:0.40 }, { id:'lantern_glass', chance:0.30 }] }, // Reliquary Wisp-Monk
+  53: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'ironcurl_plate', chance:0.88, min:2, max:3 }, rares:[{ id:'moss_iron_core', chance:0.42 }, { id:'runic_dust', chance:0.36 }] }, // Monolith Crusher
+  54: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'moth_dust', chance:0.88, min:1, max:2 }, rares:[{ id:'lantern_glass', chance:0.38 }, { id:'void_silk', chance:0.30 }] }, // Lantern Phantom
+  55: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'hex_silk_thread', chance:0.90, min:2, max:3 }, rares:[{ id:'weaver_fang', chance:0.42 }, { id:'void_silk', chance:0.34 }] }, // Cryptweaver Spider
+  56: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'runic_dust', chance:0.90, min:2, max:3 }, rares:[{ id:'void_silk', chance:0.38 }, { id:'velvet_moth_wing', chance:0.32 }] }, // Ossuary Caller
+  57: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'barbed_burr_spine', chance:0.80, min:1, max:2 }, rares:[] }, // Skullmite
+  58: { shared:{ id:'ironwood_ore',    min:1, max:1 }, common:{ id:'hex_silk_thread', chance:0.85, min:1, max:2 }, rares:[] }, // Spider Egg Sac
+  59: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'hex_silk_thread', chance:0.82, min:1, max:1 }, rares:[{ id:'weaver_fang', chance:0.25 }] } // Crypt Spiderling
 };
 
 // ============================================================================
@@ -332,6 +384,38 @@ function rollMonsterDrops(speciesType, isBoss = false, harvestBonus = 0) {
   return out;
 }
 
+const TOTEM_DROP_POOL = ['totem_ember', 'totem_venom', 'totem_gale', 'totem_aegis', 'totem_vampiric', 'totem_forager'];
+
+function rollEliteBonusDrops(hadBoss = false, isElite = false, stageNum = 0) {
+  const out = [];
+  if (hadBoss) {
+    if (Math.random() < 0.65) {
+      out.push({ id: TOTEM_DROP_POOL[Math.floor(Math.random() * TOTEM_DROP_POOL.length)], qty: 1 });
+    }
+    if (Math.random() < 0.55) out.push({ id: 'ward_scroll', qty: 1 });
+    if (typeof S !== 'undefined' && (S.beltSlots || 2) < 5 && Math.random() < 0.25) {
+      out.push({ id: 'belt_pouch_clasp', qty: 1 });
+    }
+  } else if (isElite) {
+    if (Math.random() < 0.35) {
+      out.push({ id: TOTEM_DROP_POOL[Math.floor(Math.random() * TOTEM_DROP_POOL.length)], qty: 1 });
+    }
+    if (Math.random() < 0.30) out.push({ id: 'ward_scroll', qty: 1 });
+  } else if (stageNum >= 4 && Math.random() < 0.08) {
+    out.push({ id: Math.random() < 0.5 ? 'ward_scroll' : 'totem_forager', qty: 1 });
+  }
+  return out;
+}
+
+function rollBattleArrowDrops(foes = []) {
+  const hasSpineFoe = Array.isArray(foes) && foes.some(f => [6, 7, 15, 21].includes(f.type));
+  if (!hasSpineFoe && Math.random() >= 0.28) return null;
+  if (hasSpineFoe && foes.some(f => f.type === 21 || f.type === 6) && Math.random() < 0.45) {
+    return { id: 'arrow_barbed', qty: rollRange(2, 4) };
+  }
+  return { id: 'arrow_bodkin', qty: rollRange(3, 6) };
+}
+
 const CRAFT_XP_THRESHOLDS = [0, 100, 260, 520, 900, 1450];
 const FORGE_MASTERY_SP_COST = 2;
 
@@ -351,8 +435,18 @@ function craftXpProgress(skillId) {
   return { lv, xp, need, pct, halfReady: lv === 0 || pct >= 0.5, spCost: breakthroughSpCost(lv + 1) };
 }
 
-function addCraftXp(skillId, amt) {
+// Work at the bench also teaches the hero a little: about a third of the craft XP, never much at once
+function forgeHeroXp(n) {
+  if (typeof gainXp !== 'function') return;
+  const xp = Math.max(4, Math.min(30, Math.round(n)));
+  gainXp(xp);
+  // told after the bench's own message has had its moment
+  if (typeof toast === 'function') setTimeout(() => toast('+' + xp + ' EXP'), 1500);
+}
+function addCraftXp(skillId, amt, atBench = true) {
   if (!skillId || amt <= 0) return false;
+  if (atBench) forgeHeroXp(amt * 0.35);
+  if (typeof questDid === 'function') questDid('craft');
   if (!S.craftSkills) S.craftSkills = { metallurgy: 0, tailoring: 0, alchemy: 0, arcane: 0 };
   if (!S.craftXp) S.craftXp = { metallurgy: 0, tailoring: 0, alchemy: 0, arcane: 0 };
   let lv = S.craftSkills[skillId] || 0;
@@ -435,13 +529,14 @@ const CONS_BY_ID = Object.create(null);
 
 function registerConsumable(def) {
   const rec = {
+    ...def, // pct, amt, once, outside, gems, daily (see 03g-energy-and-potions.js)
     idx: CONSUMABLE_CATALOG.length,
     id: def.id,
     name: def.name,
     short: def.short || def.name.split(' ')[0],
     glyph: def.glyph || '🧪',
     col: def.col || '#7fff99',
-    price: def.price || 60,
+    price: def.price ?? 60,
     effect: def.effect,
     desc: def.desc || ''
   };
@@ -500,7 +595,7 @@ function addCons(id, qty = 1) {
 function equipBeltSlot(slotIdx, consId) {
   migrateBeltState(S);
   if (slotIdx < 0 || slotIdx >= S.beltSlots) return false;
-  if (consId && !CONS_BY_ID[consId]) return false;
+  if (consId && (!CONS_BY_ID[consId] || CONS_BY_ID[consId].outside)) return false;
   // Toggle off if already in that exact slot; otherwise move/place cleanly
   if (S.belt[slotIdx] === consId) S.belt[slotIdx] = null;
   else {
@@ -531,9 +626,7 @@ function expandBeltSlots() {
 function buyConsumable(consId) {
   const c = CONS_BY_ID[consId];
   if (!c) return false;
-  if (typeof pay === 'function' ? !pay(c.price) : (S.g < c.price)) return false;
-  addCons(consId, 1);
-  if (typeof save === 'function') save();
+  if (!consBuy(c)) return false;
   if (typeof toast === 'function') toast('Bought ' + c.name);
   if (typeof drawBag === 'function' && page === 'inventory') drawBag();
   return true;
@@ -798,7 +891,7 @@ function unlockBlueprint(id, silent = false) {
 }
 
 // Gear that has a page in the workshop; drops and chest finds are not craftable
-const BLUEPRINT_SOURCES = ['craft', 'market', 'boss', 'arena'];
+const BLUEPRINT_SOURCES = ['craft', 'market', 'boss'];
 
 function rollBlueprintDrop(maxTier = 1, includeArrows = true) {
   const pool = [];
@@ -869,13 +962,43 @@ function getGearRecipe(defOrCid) {
     else inputs.moon_crystal = 2;
   }
 
-  // Part 2: Thematic Monster Anatomy Drop
-  const monsterByProfTier = {
-    metallurgy: ['briar_carapace', 'ironcurl_plate', 'moss_iron_core', 'ancient_bark', 'mossback_heartstone'],
-    tailoring:  ['wasp_stinger',   'dew_carapace',   'velvet_moth_wing', 'royal_honeycore', 'mossback_heartstone'],
-    arcane:     ['spore_cap',      'biolume_gland',  'weaver_fang',      'brood_amber',     'mossback_heartstone']
-  };
-  const mId = monsterByProfTier[prof][t];
+  // Part 2: Thematic Monster Anatomy Drop (archetype & slot-matched so every anatomy drop has a purpose)
+  const clsArr = Array.isArray(def.classes) ? def.classes : [];
+  let mPool;
+  if (def.slot === 0) {
+    if (['shortbow', 'longbow', 'crossbow', 'boomerang'].includes(def.subType)) {
+      mPool = ['wasp_stinger', 'barbed_burr_spine', 'velvet_moth_wing', 'royal_honeycore', 'mossback_heartstone'];
+    } else if (['cannon', 'mortar', 'clockwork', 'grenade', 'sling'].includes(def.subType)) {
+      mPool = ['acorn_shell', 'sticky_sap_glob', 'volatile_amber', 'ancient_bark', 'mossback_heartstone'];
+    } else if (['warhammer', 'maul', 'battleaxe'].includes(def.subType)) {
+      mPool = ['briar_carapace', 'ironcurl_plate', 'moss_iron_core', 'ancient_bark', 'mossback_heartstone'];
+    } else if (clsArr.includes(3)) {
+      mPool = ['dew_carapace', 'crystal_dewdrop', 'biolume_gland', 'royal_honeycore', 'mossback_heartstone'];
+    } else if (clsArr.includes(5)) {
+      mPool = ['hex_silk_thread', 'weaver_fang', 'void_silk', 'brood_amber', 'mossback_heartstone'];
+    } else {
+      mPool = ['spore_cap', 'biolume_gland', 'weaver_fang', 'brood_amber', 'mossback_heartstone'];
+    }
+  } else if (def.slot === 1) {
+    if (def.subType === 'quiver') {
+      mPool = ['barbed_burr_spine', 'wasp_venom_sac', 'velvet_moth_wing', 'brood_amber', 'mossback_heartstone'];
+    } else if (def.subType === 'shield') {
+      mPool = ['briar_carapace', 'ironcurl_plate', 'moss_iron_core', 'ancient_bark', 'mossback_heartstone'];
+    } else {
+      mPool = ['hive_wax', 'crystal_dewdrop', 'royal_honeycore', 'brood_amber', 'mossback_heartstone'];
+    }
+  } else if (def.slot === 7) {
+    mPool = ['moth_dust', 'velvet_moth_wing', 'void_silk', 'royal_honeycore', 'mossback_heartstone'];
+  } else if (def.slot === 3 || def.slot >= 8) {
+    mPool = ['moth_dust', 'wasp_venom_sac', 'crystal_dewdrop', 'brood_amber', 'mossback_heartstone'];
+  } else if (prof === 'metallurgy') {
+    mPool = ['briar_carapace', 'ironcurl_plate', 'moss_iron_core', 'ancient_bark', 'mossback_heartstone'];
+  } else if (prof === 'tailoring') {
+    mPool = ['dew_carapace', 'acorn_shell', 'velvet_moth_wing', 'royal_honeycore', 'mossback_heartstone'];
+  } else {
+    mPool = ['hex_silk_thread', 'biolume_gland', 'weaver_fang', 'void_silk', 'mossback_heartstone'];
+  }
+  const mId = mPool[t];
   inputs[mId] = (inputs[mId] || 0) + [3, 3, 3, 2, 2][t];
 
   // Part 3: Prop Harvest / Catalyst (+ Boss Shard for Legendary/Astral)

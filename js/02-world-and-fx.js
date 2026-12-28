@@ -13,26 +13,26 @@ function confirmResetAccount(){
   </div></div>`)
 }
 function village(){
- let qs=missions(),daily=qs.find(v=>v[1]>=v[2]&&!S.claims[v[3]]),stage=Math.min(104,S.clears),task=daily?'Claim reward':'Next stage'
+ let qs=questsReady(),daily=qs[0],stage=Math.min(104,S.clears),task=daily?'Claim reward':'Next stage'
  let roof=(x,y,w,h,label,fn)=>`<button class="roof plain" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" onclick="${fn}"><span>${label}</span></button>`
  let top=(label,glyph,fn)=>`<button class="cog" title="${label}" aria-label="${label}" onclick="${fn}">${glyph}</button>`
  return `<div class=village>
  <div class=garland><span class=realm>${'Frostbell Village'}</span>
- ${wallet()}
+ ${energyBar()}${wallet()}
  <div class=tools>${top('Reset Account (Lv.1)','↺','confirmResetAccount()')}${top('Forge','⚒','upgradeBench()')}${top('Sound',S.volume?'♫':'×♫','S.volume=!S.volume;home()')}${top('Settings','⚙','settings()')}</div></div>
  <button class="identity plain" onclick="profile()"><canvas id=face width=150 height=150></canvas><span class=lvl>${S.lv}</span><div>${S.name}<br><small>${jobs()[S.job]} ${S.reb?'✦'+S.reb:''}</small><div class=progress><i style="width:${S.xp/need()*100}%"></i></div><span class=rating>${'Power'} ${bpNow()}</span></div></button>
  ${town()}
  <button class="plain onstage" title="${'Your ant'}" aria-label="${'Your ant'}" onclick="profile()"></button>
  <div class=woodpost><button class=plain onclick="mapOpen()">Adventure</button><button class=plain onclick="arena()">Arena</button></div>
  <div class=notice>
- <button class="plain questlink" onclick="${daily?'quests()':'mapOpen()'}">${badge(daily?4:14,63)}<div><b>${task}</b><br>${daily?daily[0]:(stage+1)+' · '+worlds()[Math.floor(stage/5)]}</div></button>
+ <button class="plain questlink" onclick="${daily?'quests()':'mapOpen()'}">${badge(daily?4:14,63)}<div><b>${task}</b><br>${daily?(daily.name||'Bonus for a finished list'):(stage+1)+' · '+worlds()[Math.floor(stage/5)]}</div></button>
  </div>
- <nav class=quick>${'Hero|Bag|Market|Forge|Skills|Quests'.split('|').map((s,i)=>btn((i===4?glyph6(0,63):badge([0,1,5,6,2,3][i],i===1?80:68))+'<span>'+s+'</span>'+(i===5&&daily||i===4&&S.sp?'<sup class=dot>'+(i===4?S.sp:'!')+'</sup>':''),['profile()','inventory(0)','inventory(1)','upgradeBench()','skills()','quests()'][i],'plain')).join('')}</nav>
+ <nav class=quick><button class=plain onclick="bookOpen()">${_fIco('ui_monster_book',68)}<span>Book</span>${bookReady()?`<sup class=dot>${bookReady()}</sup>`:bookState().fresh?'<sup class=dot>!</sup>':''}</button>${'Hero|Bag|Market|Forge|Skills|Quests'.split('|').map((s,i)=>btn((i===4?glyph6(0,63):badge([0,1,5,6,2,3][i],i===1?80:68))+'<span>'+s+'</span>'+(i===5&&daily||i===4&&S.sp?'<sup class=dot>'+(i===4?S.sp:'!')+'</sup>':''),['profile()','inventory(0)','inventory(1)','upgradeBench()','skills()','quests()'][i],'plain')).join('')}</nav>
  </div>`
 }
 function lookout(){
  page='lookout'
- modal('The lookout',`<div class="stack center"><div class="box flex center">${badge(12,95)}<div>${'Stages cleared'} <b>${S.clears} / 104</b><br>${'Stars collected'} <b>${Object.values(S.stars).reduce((s,n)=>s+n,0)} / 520</b></div></div>
+ modal('The lookout',`<div class="stack center"><div class="box flex center">${badge(12,95)}<div>${'Stages cleared'} <b>${S.clears} / 104</b><br>${'Stars collected'} <b>${Object.values(S.stars).reduce((s,n)=>s+n,0)} / 312</b></div></div>
  <div class="row box">${'Storm trails'} <b>${Object.keys(S.paths).length} / 21</b></div>
  <div class="row box">${'Collection'} <b>${new Set((S.inv||[]).map(x=>x.itemId)).size} / ${ITEM_CATALOG.length}</b></div>
  <div class="flex center">${btn('Adventure','mapOpen()','green')}${btn('Arena','arena()')}</div></div>`,true)
@@ -170,6 +170,7 @@ function fxBeam(x1,y1,x2,y2,w,col){ // w = width of the bright part
  ctx.restore()
 }
 function fxShaft(x,top,ground,w,col){ // w = half its width on the ground
+ if(top<0)top=Math.min(top,-1300) // from the sky means from above whatever the camera shows
  const v=fxColor(col),im=_fxLight('shaft',v),a=ctx.globalAlpha*v[3],h=ground-top+w*.16;if(h<2)return
  ctx.save();ctx.globalAlpha=a*.72;ctx.drawImage(im,x-w,top,w*2,h)
  ctx.globalCompositeOperation='lighter' // separate rays sway inside it
@@ -259,7 +260,9 @@ const NODE_MOODS=[
  {name:'🌙 Nocturnal Sanctum',bgTint:'rgba(8,6,22,0.34)',landTint:'rgba(12,10,36,0.44)',zoom:1.10,flip:true,night:true}
 ]
 function getNodeMood(bIdx,sub){
- if(sub>=8)return NODE_MOODS[3+clamp(sub-8,0,4)]
+ // the Wildmint Ruins are mostly walked after dark
+ const dusk=bIdx===3?4:8
+ if(sub>=dusk)return NODE_MOODS[3+(sub-dusk)%5]
  return NODE_MOODS[sub%3]
 }
 const BIOME_BG_ARTS=WORLD_BIOMES.map(b=>imageOf('images/biomes/bg-'+b.id+'.webp?v=atlas5'))
@@ -380,14 +383,15 @@ const BIOME_PROP_FX=[
 ]
 
 function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed){
- let sheet=BIOME_PROP_ARTS[bIdx]
+ let sheet=B.arenaBg?arenaSheet(bIdx):BIOME_PROP_ARTS[bIdx]
  if(!sheet||!sheet.complete||!sheet.naturalWidth){
   prop((bIdx%3)*3+(slot%3),x,y,w,flip)
   return
  }
  let fx=(BIOME_PROP_FX[bIdx]&&BIOME_PROP_FX[bIdx][slot])||{}
  w=Math.round(w*(fx.sc||1.0))
- let sx=(slot%4)*256,sy=Math.floor(slot/4)*256
+ const cell=(sheet.naturalWidth||sheet.width)/4
+ let sx=(slot%4)*cell,sy=Math.floor(slot/4)*cell
  const _pW=(B&&B.W)||1920
  let windFac=1+Math.abs(B.wind||0)*0.035
  let windLean=clamp((B&&B.wind||0)*0.0005,-0.085,0.085)*(fx.sway?1.4:0.25)
@@ -530,7 +534,7 @@ function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed){
  ctx.translate(px,py)
  ctx.rotate(slopeAng+ang+ph.ang)
  ctx.scale(scx*vScX,scy*vScY)
- ctx.drawImage(sheet,sx,sy,256,256,-w*0.5,-w*0.97,w,w)
+ ctx.drawImage(sheet,sx,sy,cell,cell,-w*0.5,-w*0.97,w,w)
  ctx.restore()
  // Laser scorch ember glow decay when sliced by Piercing Laser
  if((ph.scorch||0)>0.02){
@@ -558,8 +562,8 @@ function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed){
   ctx.save()
   ctx.globalCompositeOperation='lighter'
   let g=ctx.createRadialGradient(lx,ly,1,lx,ly,r)
-  g.addColorStop(0,fx.glow+(isHero?'44':'28'))
-  g.addColorStop(0.48,fx.glow+(isHero?'18':'0e'))
+  g.addColorStop(0,fx.glow+(bIdx===8?'a0':isHero?'44':'28'))
+  g.addColorStop(0.48,fx.glow+(bIdx===8?'38':isHero?'18':'0e'))
   g.addColorStop(1,fx.glow+'00')
   ctx.fillStyle=g
   ctx.beginPath();ctx.arc(lx,ly,r,0,Math.PI*2);ctx.fill()
@@ -687,9 +691,10 @@ function landscape(t){
  let bm=WORLD_BIOMES[bIdx]||WORLD_BIOMES[0]
  let atm=BIOME_ATMOS[bIdx]||BIOME_ATMOS[0]
  let mood=getNodeMood(bIdx,sub)
- let nBg=(B&&B.isNight)?BIOME_NIGHT_BG_ARTS[bIdx]:null
+ let nBg=(B&&B.isNight)?B.arenaBg?ARENA_BG_NIGHT:BIOME_NIGHT_BG_ARTS[bIdx]:null
  let hasNightArt=!!(nBg&&nBg.complete&&nBg.naturalWidth)
- let bg=hasNightArt?nBg:BIOME_BG_ARTS[bIdx]
+ const aBg=B.arenaBg&&arenaBg()
+ let bg=aBg&&aBg.complete&&aBg.naturalWidth?aBg:hasNightArt?nBg:BIOME_BG_ARTS[bIdx]
  if(bg&&bg.complete&&bg.naturalWidth){
   ctx.save()
   ctx.setTransform(1,0,0,1,0,0)
@@ -745,7 +750,7 @@ function landscape(t){
    }
    // Live glowing halos on objects ALREADY lit in the painted background (lanterns, mushrooms, runes, crystals, lava falls!)
    B.nightBgLights=[]
-   const bgLights=BIOME_NIGHT_BG_LIGHTS[bIdx]||[]
+   const bgLights=B.arenaBg?ARENA_LIGHTS:BIOME_NIGHT_BG_LIGHTS[bIdx]||[]
    if(S.fx&&bgLights.length){
     ctx.globalCompositeOperation='lighter'
     let drawDx=(1280-dw)*0.5-px
@@ -935,11 +940,15 @@ function landscape(t){
    if(layout.some(o=>Math.abs(o.x-x)<minGap*0.72))continue
    layout.push({x,w,slot,j,uprooted:false})
   }
+  if(typeof b3PlacePots==='function')b3PlacePots(layout)
+   if(typeof r4PlaceProps==='function')r4PlaceProps(layout)
   B.propLayout=layout;B.propLayoutW=W
  }
+ if(B.run||duelOn())drawArenaFlags(t)
  for(let pl of B.propLayout){
   if(pl.uprooted)continue
-  let {x,w,slot,j}=pl
+  let {x,w,slot,j}=pl,bIdx=clamp(B.biomeIdx??world??0,0,7)
+  if(slot>=100){bIdx=pl.b;slot-=100} // props of the arena itself
   let drop=Math.abs(floorAt(x)-B.initial[clamp(Math.floor(x),0,W-1)])
   if(drop>68){
    pl.uprooted=true
@@ -947,6 +956,11 @@ function landscape(t){
    continue
   }
   let y=floorAt(x)
+  if(pl.fall){ // knocked over: it tips onto its side and rolls with its x
+   const k=Math.min(1,Math.max(0,(time-pl.fall.t)/0.42)),p=k*k,half=w*0.34
+   ctx.save();ctx.translate(x,y-half*(1-p*0.3));ctx.rotate(pl.fall.dir*p*Math.PI/2+(pl.x-(pl.fall.x0??(pl.fall.x0=pl.x)))/(half*1.6)*(p>=1?1:0));ctx.translate(-x,-(y-half))
+   drawBiomeProp(bIdx,slot,x,y,w,(j+sub)%2===0?-1:1,t,j*1.73+sub);ctx.restore();continue
+  }
   drawBiomeProp(bIdx,slot,x,y,w,(j+sub)%2===0?-1:1,t,j*1.73+sub)
  }
 }
@@ -1078,11 +1092,11 @@ function drawBattleMinimap(){
 function hudMarkup(can,label){
  let u=actor(),v=closest(u),a=u.team===0?u:v,b=u.team===0?v:u
  function side(h,l){
-  return `<div title="${bestiaryHint(h)}" class="duelist ${l?'ally':'rival'} ${u===h?'lit':''}" onclick="panToUnit(${h.i})"><div class="df-portrait"><canvas width=134 height=134 id="peer${h.i}"></canvas></div><div class=seat><div class=duelname>${h.name.replace(' · NPC','')}</div><div class="life"><i id="life${h.i}" style="width:${100*h.hp/h.max}%"></i><span id="health${h.i}">${h.hp} / ${h.max}</span></div><div class=fury><i id="fury${h.i}" style="width:${h.rage}%"></i></div></div></div>`
+  return `<div title="${bestiaryHint(h)}" class="duelist ${h.kit?.mirror?'glass ':''}${l?'ally':'rival'} ${u===h?'lit':''}" onclick="panToUnit(${h.i})"><div class="df-portrait"><canvas width=134 height=134 id="peer${h.i}"></canvas></div><div class=seat><div class="duelname${h.name.replace(/ · (NPC|Boss)/g,'').length>15?' long':''}">${h.name.replace(/ · (NPC|Boss)/g,'')}</div><div class="life"><i id="life${h.i}" style="width:${100*h.hp/h.max}%"></i><span id="health${h.i}">${h.hp} / ${h.max}</span></div><div class=fury><i id="fury${h.i}" style="width:${h.rage}%"></i></div></div></div>`
  }
  const ROMAN=['I','II','III','IV','V','VI']
  let icoSz=56
- let action=(i,j)=>{let sk=skillById(i),isUlt=sk?.kind==='ultimate',noRage=isUlt&&u.rage<100,noSp=!isUlt&&u.sp<costSkill(i),readyUlt=isUlt&&u.rage>=100&&u.cd[i]===0,costTxt=u.cd[i]>0?'◷'+u.cd[i]:isUlt?'ULT':costSkill(i)+' SP';return `<button aria-label="${skillName(i)}" title="${skillName(i)} · ${desc(i)}" class="skillkey${isUlt?' ultkey':''}${readyUlt?' ult-ready':''}${B.chosen===i?' armed':''}" onclick="choose(${i})" ${!can||u.cd[i]>0||noRage||noSp||(i===39&&u.revive)?'disabled':''}><span class="sk-expand"><em class="sk-name">${skillName(i)}</em><i class="sk-sub">— ${costTxt} —</i></span><span class="medallion">${rune(i,icoSz)}</span><span class="sk-ring" aria-hidden="true"></span><sup>${ROMAN[j]||(j+1)}</sup><span class="sk-cost">${costTxt}</span><b>${skillName(i)}</b></button>`}
+ let action=(i,j,u=human(actor())?actor():B.units[0])=>{let sk=skillById(i),isUlt=sk?.kind==='ultimate',noRage=isUlt&&u.rage<100,noSp=!isUlt&&u.sp<costSkill(i),readyUlt=isUlt&&u.rage>=100&&u.cd[i]===0,costTxt=u.cd[i]>0?'◷'+u.cd[i]:isUlt?'ULT':costSkill(i)+' SP';return `<button aria-label="${skillName(i)}" title="${skillName(i)} · ${desc(i)}" class="skillkey${isUlt?' ultkey':''}${readyUlt?' ult-ready':''}${B.chosen===i?' armed':''}" onclick="choose(${i})" ${!can||u.cd[i]>0||noRage||noSp||(i===39&&u.revive)?'disabled':''}><span class="sk-expand"><em class="sk-name">${skillName(i)}</em><i class="sk-sub">— ${costTxt} —</i></span><span class="medallion">${rune(i,icoSz)}</span><span class="sk-ring" aria-hidden="true"></span><sup>${ROMAN[j]||(j+1)}</sup><span class="sk-cost">${costTxt}</span><b>${skillName(i)}</b></button>`}
  let w='Calm|Breeze|Rain|Storm'.split('|')[B.weather]
  let wTxt=B.wind===0?'Calm':'Wind '+(B.wind<0?'◀ ':'▶ ')+Math.abs(B.wind)
  let targeted=can&&(move7(B.chosen)>=0||isTargetedSkill(B.chosen))
@@ -1142,7 +1156,7 @@ function hudMarkup(can,label){
   <div class=consoleRow>
    <div class="bhud-vitals${lock?' hud-locked':''}" data-biome="${clamp(B.biomeIdx??world??0,0,7)}">
     <div class="bv-bar bv-sp" title="Stamina Points (SP)"><em class="bv-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.6 2 5 13.4h6.2L9.8 22 19 10.6h-6.2L13.6 2Z"/></svg></em><i id="stamBar"></i><span id=stam></span></div>
-    <div class="bv-bar bv-rage" id="rageWrap" title="Ultimate Rage Meter"><em class="bv-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12.6 2.2c.6 3.2-1.8 5.2-1.8 7.5 0 1.4 1 2.4 2.2 2.4 1.6 0 2.6-1.5 2.4-3.7 2.5 1.8 4.1 4.6 4.1 7.4 0 4-3.3 7.2-7.5 7.2S4.5 19.8 4.5 15.8c0-3.7 2.5-6.9 4.8-9.3 1.4-1.5 2.6-2.9 3.3-4.3Z"/></svg></em><i id="rageBar"></i><span id=ragemeter></span></div>
+    <div class="bv-bar bv-rage" id="rageWrap" title="${S.load.some(i=>skillById(i)?.kind==='ultimate')?'Rage: a full bar pays for your ultimate':'Rage: with a full bar your next normal shot hits 60% harder'}"><em class="bv-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12.6 2.2c.6 3.2-1.8 5.2-1.8 7.5 0 1.4 1 2.4 2.2 2.4 1.6 0 2.6-1.5 2.4-3.7 2.5 1.8 4.1 4.6 4.1 7.4 0 4-3.3 7.2-7.5 7.2S4.5 19.8 4.5 15.8c0-3.7 2.5-6.9 4.8-9.3 1.4-1.5 2.6-2.9 3.3-4.3Z"/></svg></em><i id="rageBar"></i><span id=ragemeter></span></div>
    </div>
    <div class="skillbar bhud-skills" data-biome="${clamp(B.biomeIdx??world??0,0,7)}">
     <div class="bhud-skill-group">
@@ -1157,8 +1171,8 @@ function hudMarkup(can,label){
       const firstC=firstCid?CONS_BY_ID[firstCid]:null;
       const trayItems=bArr.map((cid,bi)=>{
         const c=cid?CONS_BY_ID[cid]:null,qty=cid?getCons(cid):0;
-        const dis=!can||B.potion||!c||qty<=0||mode===4||(c.effect==='heal'&&u.hp>=u.max)||(c.effect==='sp'&&u.sp>=u.sta);
-        return `<button class="skillkey potkey belt-pop-slot${c?' has-item':''}" ${c?`style="--item-col:${c.col}"`:''} title="${c?c.name+' · '+c.desc:'Empty Tactical Belt Slot '+(bi+1)+' (equip in Bag)'}" onclick="useBeltSlot(${bi})" ${dis?'disabled':''}><span class="medallion" style="font-size:22px;color:${c?c.col:'#8a7a68'}">${c?((typeof hasAtlasIcon==='function'&&hasAtlasIcon(c.id))?atlasIcon(c.id,46):c.glyph):'＋'}</span><span class="sk-ring" aria-hidden="true"></span><sup>B${bi+1}</sup><span class="sk-cost">${c?'×'+qty:'—'}</span><b>${c?c.short:'Empty'}</b></button>`;
+        const dis=!can||B.potion||!c||qty<=0||mode===4||!!drinkBlock(u,c);
+        return `<button class="skillkey potkey belt-pop-slot${c?' has-item':''}" ${c?`style="--item-col:${c.col}"`:''} title="${c?c.name+' · '+(can&&drinkBlock(u,c)||c.desc):'Empty Tactical Belt Slot '+(bi+1)+' (equip in Bag)'}" onclick="useBeltSlot(${bi})" ${dis?'disabled':''}><span class="medallion" style="font-size:22px;color:${c?c.col:'#8a7a68'}">${c?((typeof hasAtlasIcon==='function'&&hasAtlasIcon(c.id))?atlasIcon(c.id,46):c.glyph):'＋'}</span><span class="sk-ring" aria-hidden="true"></span><sup>B${bi+1}</sup><span class="sk-cost">${c?'×'+qty:'—'}</span><b>${c?c.short:'Empty'}</b></button>`;
       }).join('');
       const beltOpen=!!(B&&B.beltOpen&&can&&!B.potion);
       return `<div class="belt-holder-wrap">
@@ -1176,7 +1190,7 @@ function hudMarkup(can,label){
       </div>`;
     })()}
    </div>
-   <button class="bhud-fire shoot" data-biome="${clamp(B.biomeIdx??world??0,0,7)}" onclick="playFireBtnSfx();launch()" ${lock}><span>${targeted?'Cast':'Fire'}</span></button>
+   <button class="bhud-fire shoot${can&&B.chosen===-1&&rageShotReady(u)?' rage-shot':''}" data-biome="${clamp(B.biomeIdx??world??0,0,7)}" onclick="playFireBtnSfx();launch()" ${lock}><span>${targeted?'Cast':'Fire'}</span></button>
   </div>
  </div>`
 }
@@ -1190,13 +1204,14 @@ function faces(){
 function numbers(){
  if(!B)return
  if(!$('angle')||!B.units.length)return
- let u=actor(),v=u.npc?B.units[0]:u
+ let u=actor(),v=human(u)?u:B.units[0]
  let tick=[B.turn,B.state,Math.ceil(B.time),v.angle,v.dir,Math.round(v.power*10),Math.round(v.sp),v.rage,Math.round(B.pan||0),...B.units.map(x=>x.hp)].join('|')
  if(tick===B.lastRead)return
  B.lastRead=tick;orderBar();updateCompassBlips();drawBattleMinimap()
- $('clock').textContent=B.state==='ready'?(S.clock||B.rule===1?Math.ceil(B.time):'∞'):'✦'
- $('clock').style.color=(S.clock||B.rule===1)&&B.time<6?'#ff5c5c':'#f2d282'
- $('clock').classList.toggle('urgent',B.state==='ready'&&(S.clock||B.rule===1)&&B.time<6)
+ const timed=(S.clock||mode===9)&&!B.training
+ $('clock').textContent=B.state==='ready'?(timed?Math.ceil(B.time):'∞'):'✦'
+ $('clock').style.color=timed&&B.time<6?'#ff5c5c':'#f2d282'
+ $('clock').classList.toggle('urgent',B.state==='ready'&&timed&&B.time<6)
  $('adeg').textContent=v.angle+'°';$('pval').textContent=Math.round(v.power)+'%'
  $('angle').value=v.angle;$('power').value=v.power
  $('needle').style.transform='rotate('+(v.dir>0?-v.angle:v.angle-180)+'deg)'
@@ -1204,7 +1219,7 @@ function numbers(){
  let _po=(218.17*(1-clamp((v.power-10)/90,0,1))).toFixed(2);if($('aimPwrArc'))$('aimPwrArc').style.strokeDashoffset=_po;if($('aimPwrHi'))$('aimPwrHi').style.strokeDashoffset=_po
  $('stam').textContent='SP '+Math.round(v.sp)+'/'+v.sta
  if($('stamBar'))$('stamBar').style.width=clamp(v.sp*100/Math.max(1,v.sta),0,100)+'%'
- $('ragemeter').textContent='RAGE '+v.rage+'%'
+ $('ragemeter').textContent=rageShotReady(v)?'RAGE SHOT!':'RAGE '+v.rage+'%'
  if($('rageBar'))$('rageBar').style.width=clamp(v.rage,0,100)+'%';if($('rageWrap'))$('rageWrap').classList.toggle('rage-full',v.rage>=100)
  if($('lastpow')&&Number.isFinite(B.lastPower)){$('lastpow').style.display='block';$('lastpow').style.left=clamp((B.lastPower-10)/0.9,0,100)+'%'}
  if($('aimLastMark')&&Number.isFinite(B.lastPower)){let la=(145+clamp((B.lastPower-10)/90,0,1)*250)*Math.PI/180;$('aimLastMark').style.display='block';$('aimLastMark').setAttribute('cx',(60+50*Math.cos(la)).toFixed(1));$('aimLastMark').setAttribute('cy',(60+50*Math.sin(la)).toFixed(1))}
@@ -1257,11 +1272,21 @@ function impact(f){
  }
  ctx.restore()
 }
+// How good a found piece of gear is in each biome (chances out of 100 for Common, Rare, Epic, Legendary). Astral gear is never found on the road.
+const FATE_TIERS=[[100],[50,50],[0,100],[0,70,30],[0,40,60],[0,10,90],[0,0,80,20],[0,0,60,40]]
+const fateOdds=b=>FATE_TIERS[clamp(b,0,FATE_TIERS.length-1)],fateTop=b=>fateOdds(b).length-1
+// A piece the hero can wear now. When the biome's rank is still too high for the hero's level, it is the next lower one. Gives back a catalog number.
+function fateGear(b){
+ for(let t=mkPick(fateOdds(b));t>=0;t--){
+  const pool=ITEM_CATALOG.filter(c=>c.tier===t&&['drop','chest','market'].includes(c.source)&&mkWears(c)&&(c.bypassLv||c.reqLv<=S.lv)&&!(c.reqReb>(S.reb||0)))
+  if(pool.length)return pool[Math.floor(rand()*pool.length)].cid
+ }
+}
 function starRow(n){
  return seq(5).map(j=>`<svg width=54 height=54 viewBox="0 0 64 64" style="--lag:${j*.11}s;filter:${j<n?'drop-shadow(0 2px 2px #350518b0)':'saturate(0) brightness(.47)'}"><path fill="#ed7c04" stroke="#6e2816" stroke-width="5" stroke-linejoin="round" d="M32 3 41 21 61 24 46 39 50 60 32 50 13 60 17 39 3 24 23 21Z"/><path fill="#ffdb24" d="M32 3 41 21 61 24 46 39 50 56 32 46 13 56 17 39 3 24 23 21Z"/><path fill="#fff7a7" d="M32 4 32 32 23 21ZM4 24 32 32 17 39ZM32 32 41 21 60 24Z"/><path fill="#ffad00" d="M32 32 32 46 13 56ZM32 32 46 39 50 56Z"/></svg>`).join('')
 }
 function vStarRow(n){
- const s3=n<=0?0:n>=5?3:n>=3?2:1
+ const s3=clamp(n,0,3)
  return seq(3).map(j=>{
   const lit=j<s3
   return `<svg class="v-star ${lit?'lit':'dim'}" viewBox="0 0 64 64" style="--lag:${j*.16}s" aria-hidden="true"><defs><linearGradient id="vsg${j}" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="${lit?'#ffffff':'#636d8e'}"/><stop offset="22%" stop-color="${lit?'#fff3b0':'#414964'}"/><stop offset="56%" stop-color="${lit?'#f7bf3e':'#262c42'}"/><stop offset="100%" stop-color="${lit?'#b86d10':'#161a29'}"/></linearGradient><linearGradient id="vsr${j}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${lit?'#fff8d6':'#7580a3'}"/><stop offset="100%" stop-color="${lit?'#8f4e0c':'#1a1f32'}"/></linearGradient></defs><path fill="url(#vsg${j})" stroke="url(#vsr${j})" stroke-width="${lit?'1.35':'1.15'}" stroke-linejoin="round" d="M32 4.5 40.2 21.8 59.4 24.4 45.2 37.8 48.8 57 32 47.6 15.2 57 18.8 37.8 4.6 24.4 23.8 21.8Z"/>${lit?'<path fill="rgba(255,255,245,0.78)" d="M32 6.4 32 32 24.4 22.4ZM6.8 25.2 32 32 19.6 37.4ZM32 6.4 39.6 22.4 57.2 25.2 32 32Z"/><path fill="rgba(166,84,8,0.34)" d="M32 32 45.2 37.8 48.2 55.6ZM32 32 32 47.2 15.8 55.6Z"/><circle cx="32" cy="31" r="3.4" fill="rgba(255,255,240,0.85)"/>':''}</svg>`
@@ -1300,27 +1325,69 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
  ui.innerHTML=''
  let who=local?alive()[0]||B.units[0]:B.units[0]
  B.champ=who;B.finishAt=time;B.gotLoot=false
- let label=mode===3?'Wave '+B.wave:mode?'Arena':worlds()[world]+' · '+(stage+1)
- let shieldLabel=mode===3?'Wave '+B.wave:mode?'Arena':`${worlds()[world]}<span class="v-stage-num">Stage ${stage+1}</span>`
+ let label=mode?'Arena':worlds()[world]+' · '+(stage+1)
+ let shieldLabel=mode?'Arena':`${worlds()[world]}<span class="v-stage-num">Stage ${stage+1}</span>`
  let nUp=S.lv-B.startLv
  let metrics=[['Turns',B.turns],['Hits',B.hits+' / '+B.fired],['Damage',B.dealt]]
  let lootList=[[money(0,34),g,'Gold'],[money(2,34),o,'Ore'],[art(23,34),0,'Potion'],[money(3,34),token,'Token'],[art(24,34),frag,'Shard'],[money(1,34),(B.gems||0)+3*nUp,'Gems']]
  let matItems=win&&B.victoryMats?Object.entries(B.victoryMats).map(([mid,qty])=>{const m=MAT_BY_ID[mid];return `<div class="vs-loot-item" title="${m?.name||mid}"><span class="vsl-ico" style="color:${m?.col||'#ffe899'};font-size:20px">${(typeof hasAtlasIcon==='function'&&hasAtlasIcon(mid))?atlasIcon(mid,34):(m?.glyph||'◆')}</span><b>+${qty}</b></div>`}).join(''):''
+  if(win&&B.victoryArrows){const aRec=ARROW_BY_ID[B.victoryArrows.id];const aIco=(typeof hasAtlasIcon==='function'&&hasAtlasIcon(B.victoryArrows.id))?atlasIcon(B.victoryArrows.id,34):(aRec?.glyph||'🏹');matItems+=`<div class="vs-loot-item" title="${aRec?.name||B.victoryArrows.id}"><span class="vsl-ico" style="color:${aRec?.col||'#ffe899'}">${aIco}</span><b>+${B.victoryArrows.qty}</b></div>`}
   if(win&&B.victoryBp){const nm=(ITEM_BY_ID[B.victoryBp]||ARROW_BY_ID[B.victoryBp]).name;matItems=`<div class="vs-loot-item" title="Blueprint: ${nm}"><span class="vsl-ico">${atlasIcon(blueprintIconId(B.victoryBp),34)}</span><b>New</b></div>`+matItems}
-  const lootCount=lootList.filter(a=>a[1]).length+(win&&B.victoryMats?Object.keys(B.victoryMats).length:0)+(win&&B.victoryBp?1:0)
-  // Pre-build shuffled 4-card Fate Deck using exact economy rewards
- if(win&&!local){
-  let maxT=Math.min(4,1+Math.floor(stage/25));let left=ITEM_CATALOG.filter(c=>c.tier<=maxT&&['drop','chest','market'].includes(c.source)).map(c=>c.cid)
-  let relId=left.length?left[Math.floor(rand()*left.length)]:undefined
-  const bpId=rand()<.3?rollBlueprintDrop(maxT):null
-  let deck=[
-   {type:0,amt:220,title:'+220 Gold',tag:'GOLD',rarity:'gold',icon:badge(8,74)},
-   {type:1,amt:8,title:'+8 Gems',tag:'GEMS',rarity:'gem',icon:badge(9,74)},
-   bpId?{type:4,bpId,title:(ITEM_BY_ID[bpId]||ARROW_BY_ID[bpId]).name,tag:'BLUEPRINT',rarity:'relic',icon:atlasIcon(blueprintIconId(bpId),74)}:{type:2,amt:10,title:'+10 Ore',tag:'ORE',rarity:'ore',icon:badge(10,74)},
-   relId!==undefined
-    ?{type:3,id:relId,title:item(relId).name,tag:'RELIC',rarity:'relic',icon:relic(item(relId),74)}
-    :{type:3,amt:12,title:'+12 Gems',tag:'JACKPOT',rarity:'relic',icon:badge(9,74)}
-  ]
+  const lootCount=lootList.filter(a=>a[1]).length+(win&&B.victoryMats?Object.keys(B.victoryMats).length:0)+(win&&B.victoryBp?1:0)+(win&&B.victoryArrows?1:0)
+  // Pre-build shuffled 4-card Fate Deck (deactivated on Adventure nodes once won)
+ if(win&&!local&&B.fateAllowed!==false){
+  const hadBoss=B.units.some(u=>u.npc&&u.boss)
+  const isElite=mode===7||(!mode&&[5,9].includes(stage%13))
+  const maxT=Math.max(1,fateTop(Math.floor(stage/13)))
+  // one of the four cards may be a piece of gear: 3 in 10 stages, 4 in 10 with an elite, 5 in 10 with a boss
+  const relId=rand()<(hadBoss?.5:isElite?.4:.3)?fateGear(Math.floor(stage/13)):undefined
+  const bpChance=hadBoss?0.75:isElite?0.60:0.45
+  const bpId=rand()<bpChance?rollBlueprintDrop(maxT):null
+  const matIco=(id,sz=74)=>(typeof hasAtlasIcon==='function'&&hasAtlasIcon(id))?atlasIcon(id,sz):`<span style="font-size:44px">${MAT_BY_ID[id]?.glyph||ARROW_BY_ID[id]?.glyph||'◆'}</span>`
+
+  // Card 1: Stage-scaled Gold
+  const goldAmt=180+stage*14+(hadBoss?120:0)
+  const card1={type:0,amt:goldAmt,title:'+'+goldAmt+' Gold',tag:'GOLD',rarity:'gold',icon:badge(8,74)}
+
+  // Card 2: Gems or Upgrade Catalyst Pack
+  let card2
+  if(rand()<0.55){
+   const gemAmt=6+Math.floor(stage/10)*2+(hadBoss?4:0)
+   card2={type:1,amt:gemAmt,title:'+'+gemAmt+' Gems',tag:'GEMS',rarity:'gem',icon:badge(9,74)}
+  }else{
+   const catId=stage>=25?'astral_core':stage>=10?'sunstone':'whetstone'
+   const catAmt=catId==='astral_core'?1:catId==='sunstone'?2:3
+   const catRec=MAT_BY_ID[catId]
+   card2={type:5,matId:catId,amt:catAmt,title:`+${catAmt} ${catRec?.name||catId}`,tag:'CATALYST',rarity:'ore',icon:matIco(catId,74)}
+  }
+
+  // Card 3: Blueprint or Thematic Ingredient Pack
+  let card3
+  if(bpId){
+   card3={type:4,bpId,title:(ITEM_BY_ID[bpId]||ARROW_BY_ID[bpId]).name,tag:'BLUEPRINT',rarity:'relic',icon:atlasIcon(blueprintIconId(bpId),74)}
+  }else{
+   const refPool=stage>=20?['sun_forged_bar','glow_silk_bolt','ember_powder','runic_dust']:['tempered_alloy','resin_bound_cord','distilled_dew','glow_pollen']
+   const rId=refPool[Math.floor(rand()*refPool.length)]
+   const rQty=2
+   card3={type:5,matId:rId,amt:rQty,title:`+${rQty} ${MAT_BY_ID[rId]?.name||rId}`,tag:'REFINED',rarity:'ore',icon:matIco(rId,74)}
+  }
+
+  // Card 4: Relic Gear, Forge Totem, or Elemental Arrow Cache
+  let card4
+  const c4Roll=rand()
+  if(relId!==undefined){
+   card4={type:3,id:relId,title:item(relId).name,tag:'RELIC',rarity:'relic',icon:relic(item(relId),74)}
+  }else if(c4Roll<0.55&&typeof TOTEM_DROP_POOL!=='undefined'){
+   const tId=TOTEM_DROP_POOL[Math.floor(rand()*TOTEM_DROP_POOL.length)]
+   card4={type:5,matId:tId,amt:1,title:MAT_BY_ID[tId]?.name||tId,tag:'TOTEM',rarity:'relic',icon:matIco(tId,74)}
+  }else{
+   const arrPool=stage>=18?['arrow_venom','arrow_ember','arrow_frost']:['arrow_bodkin','arrow_barbed']
+   const aId=arrPool[Math.floor(rand()*arrPool.length)]
+   const aQty=aId==='arrow_bodkin'?10:6
+   card4={type:6,arrowId:aId,amt:aQty,title:`+${aQty} ${ARROW_BY_ID[aId]?.short||aId} Arrows`,tag:'ARROWS',rarity:'gold',icon:matIco(aId,74)}
+  }
+
+  let deck=[card1,card2,card3,card4]
   for(let k=deck.length-1;k>0;k--){let r=Math.floor(rand()*(k+1));[deck[k],deck[r]]=[deck[r],deck[k]]}
   B.fateDeck=deck
  }else{B.fateDeck=null}
@@ -1334,7 +1401,10 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
    <span class="vib-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2M6 10.5V19.5h12v-9M10 19.5v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
    <small>Village</small>
   </button>
-  ${local?'':`<button class="v-icon-btn" title="Forge & Craft" onclick="home();workshop()">
+  ${local?`<button class="v-icon-btn" title="Change class, gear and skills" onclick="duoOpen()">
+   <span class="vib-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20v-1.6A4.4 4.4 0 0 1 11.4 14h1.2a4.4 4.4 0 0 1 4.4 4.4V20M12 11a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+   <small>Heroes</small>
+  </button>`:`<button class="v-icon-btn" title="Forge & Craft" onclick="home();workshop()">
    <span class="vib-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h16c-.6 2.8-2.4 4.2-5 4.5V20H9v-2.5C6.4 17.2 4.6 15.8 4 13Zm3-4 4-4 3 3-4 4-3-3Zm8.5-3.5 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
    <small>Craft</small>
   </button>`}
@@ -1342,7 +1412,8 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
    <span class="vib-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
    <small>Replay</small>
   </button>
-  ${!mode&&win&&stage<103?`<button class="v-next-btn" onclick="atlasLaunchBattle(0,stage+1)"><span>Next Stage</span><i>▸</i></button>`:''}
+  ${win&&B.starWheel?`<button class="v-next-btn sw-btn" onclick="starWheelOpen()"><span>Lucky wheel</span><i>▸</i></button>`:''}
+  ${!mode&&win&&S.fork?`<button class="v-next-btn" onclick="forkOpen()"><span>Crossroads</span><i>▸</i></button>`:!mode&&win&&stage<103?`<button class="v-next-btn" onclick="atlasLaunchBattle(0,stage+1)"><span>Next Stage</span><i>▸</i></button>`:''}
  </div>`
  const xpPct=clamp(100*S.xp/Math.max(1,need()),0,100)
  const vBiome=clamp(B.biomeIdx??world??0,0,7)
@@ -1374,6 +1445,7 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
      <div class="v-mini-div" aria-hidden="true"><i></i></div>
      <div class="v-stage">${shieldLabel}</div>`}
     </div>
+    ${B.goalsWon?`<div class="v-goals">${goalList(stage,B.goalsWon.all)}${B.goalsWon.g?`<p>New stars: +${hbNum(B.goalsWon.g)} gold, +${B.goalsWon.d} gems</p>`:''}</div>`:''}
    </div>
    ${win&&!local?`<div class="v-cta-row"><button class="v-claim-btn" onclick="openVictorySpoils()"><span>Claim Spoils</span><i>▸</i></button></div>`:`<div class="v-loss-footer">${iconDock}</div>`}
    <aside class="v-corner-ledger" aria-label="Battle Metrics">
@@ -1388,7 +1460,7 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
     <p class="vs-stage">${label} · ${who.name}</p>
    </header>
    <div id="loot" class="vs-cards-zone">
-    <div id="fatePrompt" class="vs-pick-lbl">Choose a Fate Card</div>
+    ${B.riskWon?`<div class="vs-risk">${B.riskWon.id!==undefined?`<span style="--t:${colors[ITEM_CATALOG[B.riskWon.id].tier]}">${_fIco(ITEM_CATALOG[B.riskWon.id].id,130)}</span><h3>${ITEM_CATALOG[B.riskWon.id].name}</h3>`:''}<p>The enraged elite’s treasure${B.riskWon.id!==undefined?`, ${ITEM_TIERS[ITEM_CATALOG[B.riskWon.id].tier].name}`:''}, and ${B.riskWon.d} gems</p></div>`:!B.fateDeck?starNote(stage):`<div id="fatePrompt" class="vs-pick-lbl">Choose a Fate Card</div>
     <div id="fateRow" class="vs-cards-row">
      ${seq(4).map(j=>`<button class="fate-card slot-${j}" id="fateCard${j}" style="--idx:${j}" aria-label="Fate Card ${j+1}" onclick="loot(${j})">
       <span class="fc-inner">
@@ -1396,7 +1468,7 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
        <span class="fc-face fc-front" id="fateFront${j}"></span>
       </span>
      </button>`).join('')}
-    </div>
+    </div>`}
    </div>
    <div class="vs-findings">
     <div class="vs-xp-wrap${nUp>0?' has-lvlup':''}">
@@ -1404,7 +1476,7 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
      <div class="vs-xp-strip${nUp>0?' is-lvlup':''}">
       <strong class="vsx-lv${nUp>0?' is-up':''}">${nUp>0?'LV. '+S.lv+' <i class="vlu-arr">↑</i>':'LV. '+S.lv}</strong>
       <div class="vsx-track"><div class="v-xp-bar"><i style="--xp-w:${xpPct.toFixed(1)}%"></i></div><small>${S.xp} / ${need()} XP</small></div>
-      <em class="vsx-gain">+${xp} XP</em>
+      <em class="vsx-gain">${B.firstWin?'First win ':''}+${xp} XP</em>
      </div>
     </div>
     <div class="vsf-label"><span>Spoils Collected</span></div>
@@ -1486,7 +1558,16 @@ const SFX_FILES={
  telegraph:'audio/sfx/sfx-telegraph.wav',
  armor_break:'audio/sfx/sfx-armor-break.wav',
  summon:'audio/sfx/sfx-summon-rise.wav',
- heavy_hit:'audio/sfx/sfx-hit-heavy.wav'
+ heavy_hit:'audio/sfx/sfx-hit-heavy.wav',
+ boss2_idle:'audio/sfx/sfx-boss2-idle.mp3',
+ boss2_cast:'audio/sfx/sfx-boss2-cast.mp3',
+ boss2_slam:'audio/sfx/sfx-boss2-slam.mp3',
+ boss3_idle:'audio/sfx/sfx-boss3-idle.mp3',
+ boss3_cast:'audio/sfx/sfx-boss3-cast.mp3',
+ boss3_slam:'audio/sfx/sfx-boss3-slam.mp3',
+ boss4_idle:'audio/sfx/sfx-boss4-idle.mp3',
+ boss4_cast:'audio/sfx/sfx-boss4-cast.mp3',
+ boss4_slam:'audio/sfx/sfx-boss4-slam.mp3'
 }
 const sfxPool={}
 function playFireBtnSfx(){
@@ -1525,7 +1606,7 @@ function playSfxFile(ev,vol=0.52){
 function chime(event){
  if(!S.volume||!window.AudioContext)return
  if(SFX_FILES[event]){
-  const v=event==='telegraph'?0.34:event==='terrain'?0.44:event==='heavy_hit'||event==='crit'?0.58:0.50
+  const v=event==='boss3_idle'?1:event==='telegraph'?0.34:event==='terrain'?0.44:event==='heavy_hit'||event==='crit'?0.58:0.50
   if(playSfxFile(event,v))return
  }
  try{
@@ -1653,8 +1734,9 @@ function buildMiniBiomeTrack(info){
  </div>`
 }
 // Cinematic Painted Biome Transition with Gilded Frame & Mini Biome Node Trail
-function atlasLaunchBattle(m,s){
- if(ATLAS.launching)return
+// risk: the enraged elite of the crossroads. It costs no energy.
+function atlasLaunchBattle(m,s,risk=false){
+ if(ATLAS.launching||!risk&&!stageEnter(m,s))return
  ATLAS.launching=true
  let info=atlasNodeInfo(clamp(s,0,103))
  let bgUrl=`images/ui/bg_victory_b${info.bIdx}.jpg`
@@ -1691,6 +1773,8 @@ function atlasLaunchBattle(m,s){
  // Step 2: Build battlefield invisibly behind the biome painting
  setTimeout(()=>{
   start(m,s)
+  if(B&&S.clover&&(m===0||m===7)){B.clover=true;S.clover=0;save()}
+  forkStart(m,risk)
   if(B){
    const _iW=(B&&B.W)||1920;B.zoom=0.82;B.pan=_iW*0.5;B.panY=454;B.introCam=1.25
    if(typeof terrain==='function')terrain()
@@ -1736,25 +1820,23 @@ function returnToAtlas(targetWorld){
   },100)
  },340)
 }
-const ATLAS_UNLOCK_ALL=true
 function atlasLaunchNode(s){
- if(!ATLAS_UNLOCK_ALL&&s>S.clears){toast('Clear Stage '+s+' to unlock');return}
  atlasLaunchBattle(0,s)
 }
 function atlasSelectNode(s){
  ATLAS.sel=s
  let info=atlasNodeInfo(s)
- let locked=!ATLAS_UNLOCK_ALL&&s>S.clears
+ let locked=!stageOpen(s)
  ATLAS.bi=info.bIdx
  document.querySelectorAll('.atlas-pill').forEach((el,i)=>el.classList.toggle('active',i===info.bIdx))
  let card=document.getElementById('atlasCard')
  if(card){
   let stars=S.stars[s]||0
   card.style.setProperty('--ac',info.bm.accent)
-  card.innerHTML=`<h4 class="ac-simple-title">${info.title}</h4>
+  card.innerHTML=`<h4 class="ac-simple-title">${info.title}</h4>${locked?'':`<p class="ac-xp">${stageFirst(s)?'First win':'Replay'} <b>+${stageXp(s)} EXP</b></p><div class="goal-card">${goalList(s,goalBits(s))}${goalPrizes(s)}</div>`}
   <div class="ac-simple-act">${locked?`<span class="ac-lock">Clear Stage ${s} to unlock</span>`:`<button class="ac-battle-orb" onclick="event.stopPropagation();atlasLaunchBattle(0,${s})" title="Enter Battle" aria-label="Battle">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 19.5 4.5 19.5 9.5 9.5 19.5 6.5 16.5 16.5 6.5M5 15l4 4M4.5 19.5 6.5 17.5M9.5 4.5 4.5 4.5 4.5 9.5 9.5 14.5M19 15l-4 4M19.5 19.5 17.5 17.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>`}${info.isElite&&!locked?`<button class="ac-trial-orb" onclick="event.stopPropagation();atlasLaunchBattle(7,${s})" title="Storm Trial" aria-label="Storm Trial">⚡</button>`:''}</div>`
+  </button>`}${info.isElite&&!locked?`<button class="ac-trial-orb" onclick="event.stopPropagation();atlasLaunchBattle(7,${s})" title="Storm Trial" aria-label="Storm Trial">⚡</button>`:''}${locked?'':`<span class="ac-cost" title="Every stage costs one energy">${atlasIcon('ui_energy',26)}1</span>`}</div>`
   card.classList.add('open')
  }
  if(ATLAS.selEl)ATLAS.selEl.classList.remove('sel')
@@ -1762,7 +1844,7 @@ function atlasSelectNode(s){
  if(pinEl){pinEl.classList.add('sel');ATLAS.selEl=pinEl}
 }
 function globe(w=clamp(Math.floor(S.clears/13),0,7)){
- page='map';world=clamp(w,0,7);ATLAS.launching=false
+ starWheelGone();page='map';world=clamp(w,0,7);ATLAS.launching=false;G.querySelector('.path-badge')?.remove()
  let curS=Math.min(103,S.clears)
  let pathsSvg=WORLD_BIOMES.map((bm,bi)=>{
   let baseS=bi*13
@@ -1786,7 +1868,7 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
   <path d="${clearedD}" fill="none" stroke="${bm.accent}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1.8 5.4"/>`:''}${link}`
  }).join('')
  let pinsHtml=seq(104).map(s=>{
-  let info=atlasNodeInfo(s),locked=!ATLAS_UNLOCK_ALL&&s>S.clears,here=s===curS,cleared=s<S.clears
+  let info=atlasNodeInfo(s),locked=!stageOpen(s),here=s===curS,cleared=s<S.clears
   let cls='atlas-pin'+(info.isBoss?' boss':info.isElite?' elite':'')+(here?' here':cleared?' done':locked?' locked':'')
   let label=info.isBoss?`<span>${s+1}</span>`:''
   return `<button class="${cls}" data-s="${s}" title="Stage ${s+1} · ${info.title} (Double-click to Battle)" style="left:${info.x}%;top:${info.y}%;--ac:${info.bm.accent}" onclick="event.stopPropagation();atlasSelectNode(${s});atlasFocus(${info.x},${info.y},Math.max(ATLAS.zoom,1.9),true)" ondblclick="event.stopPropagation();atlasLaunchNode(${s})">${label}</button>`
@@ -1851,8 +1933,10 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
     </div>
    </div>
    <div class="atlas-top-right">
+    ${energyBar()}
     <div id="atlasFooter" class="atlas-footer">
      <button class="af-btn af-help" onclick="help('globe(world)')" title="Atlas Controls">?</button>
+     ${S.fork?`<button class="af-btn af-fork" onclick="forkOpen()" title="A choice waits after stage ${S.fork.s+1}">${_fIco('ui_awaken_star',22)}<span>Crossroads</span></button>`:''}
      <button class="af-btn af-continue" onclick="atlasLaunchBattle(0,${curS})"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="7,4.5 20,12 7,19.5" fill="currentColor"/></svg><span>Continue · Stage ${curS+1}</span></button>
     </div>
     <button class="atlas-close" onclick="home()" title="Return to Village">×</button>
@@ -1963,6 +2047,8 @@ function tracking(dt){
  const _armSk=typeof skillById==='function'?skillById(B.chosen):null
  const _ultArmed=B.state==='ready'&&(B.chosen===-2||(_armSk?.kind==='ultimate'&&_armSk.target!=='self'))
  if(B.state==='magic'||(B.state==='ready'&&move7(B.chosen)>=0)||_ultArmed){target=midX;z=minZ;if(_ultArmed){targetY=clamp(baseY,430,520);spd=Math.max(spd,4.6)}}
+ const _b3c=(typeof b3Camera==='function'&&b3Camera())||(typeof b2Camera==='function'&&b2Camera())||null
+ if(_b3c){target=_b3c.x;z=_b3c.zoom;spd=Math.max(spd,_b3c.fast?10:8)}
  if(B.cam&&B.cam.life>0){
   B.cam.life-=dt
   if(typeof B.cam.followFn==='function'){
@@ -2452,7 +2538,10 @@ function drawNightLighting(t){
   const tall=heroGrow(a)>1;let cy=a.y-flyLift-a.size*(tall?215:115)
   let g=getUnitNightGlow(a,bIdx)
   let pulse=0.94+0.06*sin(t*3.6+a.i*1.9)
-  lights.push({x:a.x,y:cy,rad:g.rad*pulse*(tall?1.2:1),col:g.col,power:g.power})
+  // Biome 2 and 3 creatures: a soft light sized to the whole body, in the creature's own colour
+  const b2Box=a.npc&&a.type>=22&&a.type<=59&&typeof enemy3StateDrawBox==='function'?enemy3StateDrawBox(a):null
+  if(b2Box)lights.push({x:a.x,y:a.y-b2Box.hoverY-(a._jumpY||0)-b2Box.h*.36,rad:Math.max(g.rad*1.2,b2Box.w*.84)*pulse,col:e3.glowCol||g.col,power:Math.max(.86,g.power)})
+  else lights.push({x:a.x,y:cy,rad:g.rad*pulse*(tall?1.2:1),col:g.col,power:g.power})
   // Dedicated colored night-light pool on the player's Rare/Epic/Legendary/Astral or enhanced weapon
   if(!a.npc&&a.gear&&typeof _weaponAuraPalette==='function'){
    const wPal=_weaponAuraPalette(a.gear.rank||0,a.gear.rar||0)
@@ -2566,19 +2655,20 @@ function drawNightLighting(t){
 
  // Soft sky-preserving vertical exposure mask: gentle on upper night sky (stars/moon/aurora stay visible!),
  // deeper & darker across the battlefield, valleys, and subterranean roots!
- const ambTop=[
+ // the arena's night pictures are painted dark already, so they need far less shade
+ const ambTop=B.arenaBg?'rgba(4,8,24,0.05)':[
   'rgba(4,9,24,0.16)','rgba(3,14,22,0.18)','rgba(12,7,22,0.16)','rgba(7,7,28,0.18)',
   'rgba(5,12,28,0.14)','rgba(4,12,24,0.16)','rgba(14,5,12,0.18)','rgba(8,4,26,0.16)'
  ][bIdx]||'rgba(4,9,24,0.16)'
- const ambHoriz=[
+ const ambHoriz=B.arenaBg?'rgba(4,8,24,0.20)':[
   'rgba(4,8,22,0.44)','rgba(3,13,20,0.46)','rgba(11,6,20,0.44)','rgba(6,6,26,0.46)',
   'rgba(5,11,26,0.38)','rgba(4,11,22,0.42)','rgba(14,5,12,0.46)','rgba(7,4,24,0.46)'
  ][bIdx]||'rgba(4,8,22,0.44)'
- const ambMid=[
+ const ambMid=B.arenaBg?'rgba(4,7,22,0.42)':[
   'rgba(3,6,18,0.74)','rgba(2,11,18,0.76)','rgba(9,5,18,0.74)','rgba(5,5,22,0.76)',
   'rgba(4,10,24,0.66)','rgba(3,10,20,0.70)','rgba(12,4,10,0.74)','rgba(6,3,20,0.76)'
  ][bIdx]||'rgba(3,6,18,0.74)'
- const ambBot=[
+ const ambBot=B.arenaBg?'rgba(3,5,16,0.58)':[
   'rgba(2,4,12,0.86)','rgba(1,7,12,0.88)','rgba(6,3,12,0.86)','rgba(3,3,16,0.88)',
   'rgba(3,7,18,0.78)','rgba(2,7,14,0.82)','rgba(9,2,7,0.86)','rgba(4,2,14,0.88)'
  ][bIdx]||'rgba(2,4,12,0.86)'
@@ -2869,76 +2959,4 @@ function solar(t,u){
  textAt('S U N B U R S T',640,525,48,'#ffdd67')
  if(z>1)light(640,286,Math.max(10,(z-1)*2700),'#fffedfff')
  ctx.restore()
-}
-
-// Orthographic mesh viewer, with a depth buffer for browsers running without WebGL.
-const pieces={}
-function piece(name){
- if(pieces[name])return pieces[name]
- let [n,b]=meshSource[name],bytes=Uint8Array.from(atob(b),c=>c.charCodeAt(0))
- return pieces[name]={n,pts:new Float32Array(n*6),m:new Int16Array(bytes.buffer,0,n*6),norm:new Int8Array(bytes.buffer),bytes,idx:new Uint16Array(bytes.buffer,n*12)}
-}
-function inspect3D(isBag=false){
- let eq=(isBag?dress:S.eq).slice()
- let returnFn=isBag?'drawBag()':'profile()'
- let back=M.innerHTML
- let hide=false
- M.innerHTML='<div class="studio"><div class="row"><h2>'+S.name+' • 3D</h2><button class="round" id=back3>×</button></div><canvas width=620 height=515 id=spin></canvas><div class="row"><button id=less>−</button><button id=bare>Hide gear</button><button id=front>Front view</button><button id=more>+</button></div><small>Drag to rotate and tilt  ·  Scroll to zoom</small></div>'
- let canvas=$('spin'),q=canvas.getContext('2d'),w=620,h=515,frame=q.createImageData(w,h),rgb=frame.data,zbuf=new Float32Array(w*h)
- let yaw=.37,pitch=.13,zoom=1,gesture=null,job=false
- $('back3').onclick=()=>{M.innerHTML=back;if(isBag)drawBag();else profile()}
- function paintMesh(){
- job=false;if(!canvas.isConnected)return
- zbuf.fill(-999);rgb.fill(0)
- let eqt=hide?[]:appearance(eq).gear,sz=116*zoom
- let list={torso:0,head:0,eyes:0,[eqt[2]?'cap':'hair']:2}
- for(let [k,id] of Object.entries({mask:3,tunic:4,shield:1,neck:8,bracelet:11}))if(eqt[id])list[k]=id
- for(let f of [-1,1]){
- list[(eqt[5]?'glove':'hand')+f]=5;list[(eqt[6]?'boot':'foot')+f]=6
- if(eqt[7])list['wing'+f]=7
- let r=f===1?10:9;if(eqt[r])list['ring'+f]=r
- }
- let C=cos(yaw),D=sin(yaw),E=cos(pitch),F=sin(pitch)
- for(let [key,id] of Object.entries(list)){
- let {n,pts:p,m,norm:N,bytes:b,idx}=piece(key)
- let a=([0,0,99,235,-69][eqt[id]||0]||0)*Math.PI/180,U=cos(a),V=sin(a)
- for(let k=0,j=0;k<n;k++,j+=6){
- let l=j*2,x=m[j]/6000,y=m[j+1]/6000,z=m[j+2]/6000-1.88,d=D*x+C*y
- p[j]=310+sz*(x*C-y*D);p[j+1]=260-sz*(z*E+d*F);p[j+2]=z*F-d*E
- x=N[l+6]/127;y=N[l+7]/127;z=N[l+8]/127;d=D*x+C*y
- let nx=x*C-y*D,ny=z*E+d*F,nz=z*F-d*E,L=Math.max(0,-.42*nx+.67*ny+.61*nz),spec=Math.pow(Math.max(0,-.26*nx+.35*ny+.9*nz),18)
- let r=b[l+9],g=b[l+10],bl=b[l+11],avg=.299*r+.587*g+.114*bl
- let lit=.65+.5*L,edge=35*Math.pow(1-Math.abs(nz),3)+spec*47
- if(key==='eyes'&&avg<100)edge*=.13
- p[j+3]=lit*(avg+U*(r-avg)+V*(g-bl)*.61)+edge
- p[j+4]=lit*(avg+U*(g-avg)+V*(bl-r)*.4)+edge
- p[j+5]=lit*(avg+U*(bl-avg)+V*(r-g)*.92)+edge+9*(1-L)
- }
- for(let j=0;j<idx.length;j+=3){
- let A=idx[j]*6,B=idx[j+1]*6,C=idx[j+2]*6,x=p[A],y=p[A+1],u=p[B]-x,v=p[B+1]-y,r=p[C]-x,s=p[C+1]-y,det=u*s-v*r
- if(Math.abs(det)<.002)continue
- let left=Math.max(0,Math.ceil(x+Math.min(0,u,r))),right=Math.min(w-1,x+Math.max(0,u,r)),low=Math.max(0,Math.ceil(y+Math.min(0,v,s))),high=Math.min(h-1,y+Math.max(0,v,s))
- let inv=1/det
- for(let Y=low;Y<=high;Y++)for(let X=left;X<=right;X++){
- let f=((X-x)*s-(Y-y)*r)*inv,g=((Y-y)*u-(X-x)*v)*inv,e=1-f-g
- if(e<-.00002||f<-.00002||g<-.00002)continue
- let i=Y*w+X,t=p[A+2]*e+p[B+2]*f+p[C+2]*g
- if(zbuf[i]>=t)continue
- zbuf[i]=t
- for(let channel=0;channel<3;channel++){let k=channel+3;rgb[i*4+channel]=p[A+k]*e+p[B+k]*f+p[C+k]*g}rgb[i*4+3]=255
- }
- }
- }
- q.putImageData(frame,0,0)
- }
- function repaint(){if(!job){job=true;requestAnimationFrame(paintMesh)}}
- canvas.onpointerdown=e=>{gesture=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)}
- canvas.onlostpointercapture=()=>gesture=null
- canvas.onpointermove=e=>{if(gesture){yaw=gesture[2]+(e.clientX-gesture[0])*.013;pitch=clamp(gesture[3]+(e.clientY-gesture[1])*.01,-1.45,1.45);repaint()}}
- function mag(n){zoom=clamp(zoom+n,.7,1.6);repaint()}
- canvas.onwheel=e=>{e.preventDefault();mag(-Math.sign(e.deltaY)*.1)}
- $('less').onclick=()=>mag(-.12);$('more').onclick=()=>mag(.12)
- $('front').onclick=()=>{yaw=0;pitch=0;zoom=1;repaint()}
- $('bare').onclick=()=>{hide=!hide;$('bare').textContent=hide?'Show gear':'Hide gear';repaint()}
- repaint()
 }

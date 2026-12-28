@@ -8,10 +8,10 @@
 
 const ITEM_TIERS = [
   { id: 0, name: 'Common',    color: '#c6c3c1', reqLv: 1,   wpnAtk: 24, armPwr: 4,  priceMult: 1.0 },
-  { id: 1, name: 'Rare',      color: '#5fb8ff', reqLv: 10,  wpnAtk: 36, armPwr: 8,  priceMult: 2.2 },
-  { id: 2, name: 'Epic',      color: '#d17aff', reqLv: 35,  wpnAtk: 52, armPwr: 13, priceMult: 4.5 },
-  { id: 3, name: 'Legendary', color: '#ff9d3b', reqLv: 80,  wpnAtk: 72, armPwr: 19, priceMult: 9.0 },
-  { id: 4, name: 'Astral',    color: '#ffd653', reqLv: 130, wpnAtk: 96, armPwr: 26, priceMult: 16.0 }
+  { id: 1, name: 'Rare',      color: '#5fb8ff', reqLv: 8,  wpnAtk: 36, armPwr: 8,  priceMult: 2.2 },
+  { id: 2, name: 'Epic',      color: '#d17aff', reqLv: 30,  wpnAtk: 52, armPwr: 13, priceMult: 4.5 },
+  { id: 3, name: 'Legendary', color: '#ff9d3b', reqLv: 70,  wpnAtk: 72, armPwr: 19, priceMult: 9.0 },
+  { id: 4, name: 'Astral',    color: '#ffd653', reqLv: 115, wpnAtk: 96, armPwr: 26, priceMult: 16.0 }
 ];
 
 // Global rarity color palette (5 tiers, plus legacy fallback indices)
@@ -73,6 +73,9 @@ const ITEM_BY_ID = Object.create(null);
 const SET_CATALOG = Object.create(null);
 const SUMMONER_RELICS = Object.create(null);
 
+// Arena prices: about 60 tokens are a normal day. A weapon costs 3, 8 or 20 days, jewelry and masks 80% of that, the rest 60%.
+const ARENA_PRICE = [30, 60, 180, 480, 1200], ARENA_GEMS = [0, 0, 0, 0, 60];
+const arenaShare = slot => !slot ? 1 : [3, 8, 9, 11].includes(slot) ? .8 : .6;
 function registerItem(def) {
   const cid = ITEM_CATALOG.length;
   const tier = Math.max(0, Math.min(4, def.tier || 0));
@@ -101,7 +104,8 @@ function registerItem(def) {
     setId: def.setId || null,
     summonId: def.summonId || null,
     source: def.source || 'market', // market | craft | drop | boss | arena | chest
-    arenaCost: def.arenaCost || (def.source === 'arena' ? (4 + tier * 5) : 0),
+    arenaCost: def.arenaCost || (def.source === 'arena' ? Math.round(ARENA_PRICE[tier] * arenaShare(def.slot) / 5) * 5 : 0),
+    arenaGems: def.source === 'arena' ? Math.round(ARENA_GEMS[tier] * arenaShare(def.slot)) : 0,
     price: def.price != null ? def.price : Math.round((isWep ? 160 : 120) * tierInfo.priceMult),
     spriteKey: def.spriteKey || def.id,
     hue: def.hue != null ? def.hue : ([0, 28, 195, -35, 58][tier] || 0),
@@ -593,7 +597,12 @@ function starterGearForClass(job) {
   return [weps[job] || weps[0], `${setId}_s2`, `${setId}_s4`];
 }
 
+// What the arena rival wears. Its pieces have numbers of their own and never enter your save.
+const RIVAL_UID = 9e8;
+let rivalInv = [];
+
 function getInstance(uid) {
+  if (uid >= RIVAL_UID) return rivalInv.find(inst => inst.uid === uid) || null;
   if (!Array.isArray(S.inv)) return null;
   return S.inv.find(inst => inst.uid === uid) || null;
 }
@@ -694,6 +703,30 @@ function canEquipItem(x, state = S) {
   return { ok: true, reason: '' };
 }
 
+// What each enhancement rank adds. A weapon's power is its attack; every other piece raises its own stats instead.
+function enhanceStats(x) {
+  if (!x || x.slot === 0) return {};
+  if (x.slot === 1) {
+    if (x.subType === 'quiver') return { agi: 1, cc: 1 };
+    if (x.subType === 'totem') return { atk: 1, sta: 2 };
+    if (x.subType === 'summoner') return { hp: 6 };
+    return { def: 2, hp: 4 }; // shield
+  }
+  if (x.slot === 7) return x.subType === 'cloak' ? { def: 1, hp: 3 } : { sta: 3 };
+  return {
+    2: { def: 1, hp: 3 },   // helmet
+    3: { cc: 1, cd: 1 },    // mask
+    4: { def: 2, hp: 4 },   // outfit
+    5: { atk: 1 },          // gloves
+    6: { agi: 1 },          // boots
+    8: { hp: 5 },           // necklace
+    9: { atk: 1 },          // rings
+    10: { atk: 1 },
+    11: { def: 1 }          // bracelet
+  }[x.slot] || {};
+}
+// enhancement ranks count one each, a gem counts three and the enchantment four
+function gearRanks(x) { return (x.u || 0) + (x.gem || 0) * 3 + (x.ench ? 4 : 0); }
 function resolveItemRecord(ref) {
   if (ref == null || ref === -1) return null;
   let inst = null, def = null;
@@ -711,7 +744,7 @@ function resolveItemRecord(ref) {
   const rf = inst ? (inst.ref || 0) : 0;
   const ench = inst ? (inst.ench || 0) : 0;
   const isWep = def.slot === 0;
-  const power = def.basePower + u * (isWep ? 3 : 1) + gem * 4 + (refineKind(def) === 'reinforce' ? 0 : rf) + (ench ? 5 : 0);
+  const power = def.basePower + (isWep ? u * 3 + gem * 4 + (ench ? 5 : 0) : 0) + (refineKind(def) === 'reinforce' ? 0 : rf);
   const st = isWep ? (WEAPON_SUBTYPES[def.subType] || WEAPON_SUBTYPES.shortbow) : null;
   const maxDur = calcMaxDurability(def.tier, u);
   const dur = inst ? (typeof inst.dur === 'number' ? Math.max(0, Math.min(maxDur, inst.dur)) : maxDur) : maxDur;
@@ -749,6 +782,7 @@ function resolveItemRecord(ref) {
     summonId: def.summonId,
     source: def.source,
     arenaCost: def.arenaCost,
+    arenaGems: def.arenaGems,
     price: def.price,
     spriteKey: def.spriteKey,
     hue: def.hue,

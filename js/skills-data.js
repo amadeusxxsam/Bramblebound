@@ -11,7 +11,7 @@ const CLASSES = [
     title: 'Swift Marksman',
     badge: 14,
     hue: 0,
-    identity: 'Precision · +4 agility and extra Rage on direct hits',
+    identity: 'Direct hits fill the Rage meter faster',
     branches: ['Sharpshooter', 'Windrunner'],
     weapons: [0, 5],
   },
@@ -22,7 +22,7 @@ const CLASSES = [
     title: 'Elemental Arcanist',
     badge: 2,
     hue: 65,
-    identity: 'Arcane · +5 attack and extra Rage when casting skills',
+    identity: 'Every Mage skill gives 8 extra Rage',
     branches: ['Pyromancy & Storm', 'Frost & Chrono'],
     weapons: [7, 9],
   },
@@ -33,7 +33,7 @@ const CLASSES = [
     title: 'Armored Juggernaut',
     badge: 7,
     hue: 135,
-    identity: 'Bastion · +6 defense and extra Rage whenever hit',
+    identity: 'Taking a hit gives twice the Rage',
     branches: ['Fortress', 'Earthshaker'],
     weapons: [1, 2],
   },
@@ -44,7 +44,7 @@ const CLASSES = [
     title: 'Grove Botanist',
     badge: 15,
     hue: 205,
-    identity: 'Bloom · +20 max HP and extra Rage whenever healing',
+    identity: 'Mend and Bloom also give 8 Rage',
     branches: ['Grove Sanctuary', 'Briar & Venom'],
     weapons: [10, 11],
   },
@@ -55,7 +55,7 @@ const CLASSES = [
     title: 'Ordnance & Laser Tech',
     badge: 11,
     hue: 25,
-    identity: 'Ballistics · +10% blast radius and +5 Rage on crater hits',
+    identity: 'Blasts are 10% wider, and normal shots into the ground give 5 extra Rage',
     branches: ['Demolition', 'Precision Tech'],
     weapons: [4, 8],
   },
@@ -66,7 +66,7 @@ const CLASSES = [
     title: 'Dark Mage & Summoner',
     badge: 12,
     hue: 280,
-    identity: 'Soulcraft · +12 Rage and heals 8% HP whenever any unit dies',
+    identity: 'Every fallen foe gives 12 Rage and heals 8% of your health',
     branches: ['Soulreaper', 'Dominion'],
     weapons: [3, 6],
   },
@@ -129,14 +129,14 @@ function mkSkill(job, slot, name, kind, target, stamina, cd, icon, desc, extra =
 const SKILLS = [
   // ================= 0: RANGER =================
   // Branch A: Sharpshooter
-  mkSkill(0, 0,  'Volley',           'shot',     'aim',    20, 2, 0,  'Fires 3-5 fanned arrows in a spread arc.', { legacy: 0 }),
+  mkSkill(0, 0,  'Volley',           'shot',     'aim',    20, 2, 0,  'Fires a fan of arrows that spread out as they fly.', { legacy: 0 }),
   mkSkill(0, 1,  'Double Tap',       'shot',     'aim',    26, 2, 4,  'Fires two rapid high-accuracy shots along the same path.', { legacy: 4 }),
-  mkSkill(0, 2,  'Eagle Eye',        'passive',  'self',   0,  0, 20, 'Passive: +4-20% crit chance and bonus damage at long range.'),
+  mkSkill(0, 2,  'Eagle Eye',        'passive',  'self',   0,  0, 20, 'Passive: More critical hits, and stronger shots at far targets.'),
   mkSkill(0, 3,  'Piercing Arrow',   'shot',     'aim',    28, 2, 1,  'High-velocity arrow that ignores wind and pierces shields.', { legacy: 4 }),
-  mkSkill(0, 4,  'Hailstorm',        'shot',     'aim',    32, 3, 1,  'Splits high overhead into a 5-7 arrow rain over a wide zone.', { legacy: 1 }),
+  mkSkill(0, 4,  'Hailstorm',        'shot',     'aim',    32, 3, 1,  'Splits high overhead into a rain of arrows over a wide area.', { legacy: 1 }),
   mkSkill(0, 5,  'Starfall Barrage', 'ultimate', 'ground', 0,  5, 20, 'Ultimate (100 Rage): Calls a blazing storm of starlight arrows across a wide radius.', { legacy: 20 }),
   // Branch B: Windrunner
-  mkSkill(0, 6,  'Blink',            'instant',  'self',   18, 2, 2,  'Teleports forward 90-160px across gaps without ending your turn.', { legacy: 2 }),
+  mkSkill(0, 6,  'Blink',            'instant',  'self',   18, 2, 2,  'Jumps forward, even across gaps, without ending your turn.', { legacy: 2 }),
   mkSkill(0, 7,  'Brushcloak',       'instant',  'self',   22, 2, 21, 'Grants evasion (dodge next hit) and a leaf shield.', { legacy: 21 }),
   mkSkill(0, 8,  'Windstride',       'passive',  'self',   0,  0, 3,  'Passive: Moving costs less stamina and boosts your next shot after moving.'),
   mkSkill(0, 9,  'Trail Food',       'instant',  'self',   20, 3, 22, 'Restores HP and advances your next turn on the turn bar.', { legacy: 22 }),
@@ -146,14 +146,14 @@ const SKILLS = [
   // ================= 1: MAGE =================
   // Branch A: Pyromancy & Storm
   mkSkill(1, 0,  'Fireball',         'shot',     'aim',    22, 2, 5,  'Blazing fireball shot that scorches targets for 2 turns.', { legacy: 5 }),
-  mkSkill(1, 1,  'Chain Spark',      'shot',     'aim',    24, 2, 6,  'Lightning orb that arcs to 1-3 nearby enemies on impact.', { legacy: 6 }),
+  mkSkill(1, 1,  'Chain Spark',      'shot',     'aim',    24, 2, 6,  'Lightning orb that leaps on to other foes close to the first.', { legacy: 6 }),
   mkSkill(1, 2,  'Elemental Surge',  'passive',  'self',   0,  0, 5,  'Passive: Boosts spell damage and burn/frost durations; crits restore stamina.'),
   mkSkill(1, 3,  'Gravity Well',     'shot',     'aim',    28, 3, 9,  'Pulls nearby enemies toward the impact point.', { legacy: 9 }),
   mkSkill(1, 4,  'Arcane Nova',      'targeted', 'ground', 32, 3, 6,  'Blasts a ring of pure magic that ignores partial defense.', { legacy: 6 }),
-  mkSkill(1, 5,  'Meteor Shower',    'ultimate', 'ground', 0,  5, 23, 'Ultimate (100 Rage): Calls 3-5 massive meteors that shatter terrain and scorch foes.', { legacy: 23 }),
+  mkSkill(1, 5,  'Meteor Shower',    'ultimate', 'ground', 0,  5, 23, 'Ultimate (100 Rage): Calls massive meteors that shatter terrain and scorch foes.', { legacy: 23 }),
   // Branch B: Frost & Chrono
   mkSkill(1, 6,  'Frost Bolt',       'shot',     'aim',    20, 2, 7,  'Chills the target and delays their next turn.', { legacy: 7 }),
-  mkSkill(1, 7,  'Mana Well',        'instant',  'self',   18, 2, 25, 'Restores HP and surges +35 Rage toward your Ultimate.', { legacy: 25 }),
+  mkSkill(1, 7,  'Mana Well',        'instant',  'self',   18, 2, 25, 'Restores HP and surges +20 Rage toward your Ultimate.', { legacy: 25 }),
   mkSkill(1, 8,  'Temporal Echo',    'passive',  'self',   0,  0, 8,  'Passive: Chance to trim cooldowns by 1 turn and increases max stamina.'),
   mkSkill(1, 9,  'Time Rift',        'instant',  'self',   26, 3, 8,  'Pulls your next turn forward and trims active cooldowns.', { legacy: 8 }),
   mkSkill(1, 10, 'Ice Spires',       'targeted', 'ground', 30, 3, 24, 'Erupts jagged frost pillars from below, delaying nearby foes.', { legacy: 24 }),
@@ -162,9 +162,9 @@ const SKILLS = [
   // ================= 2: GUARDIAN =================
   // Branch A: Fortress
   mkSkill(2, 0,  'Iron Shield',      'instant',  'self',   20, 2, 10, 'Raises a sturdy shell barrier that absorbs incoming damage.', { legacy: 10 }),
-  mkSkill(2, 1,  'Mirror Carapace',  'instant',  'self',   24, 2, 11, 'Reflects a portion of the next incoming hit back at the attacker.', { legacy: 11 }),
+  mkSkill(2, 1,  'Mirror Carapace',  'instant',  'self',   24, 2, 11, 'Throws a part of the next hit back at whoever struck you.', { legacy: 11 }),
   mkSkill(2, 2,  'Thornshell',       'passive',  'self',   0,  0, 27, 'Passive: Boosts defense & shield power; foes hitting your shield take recoil damage.'),
-  mkSkill(2, 3,  'Resolve',          'instant',  'self',   22, 3, 28, 'Grants a burst of shield and +25 Rage.', { legacy: 28 }),
+  mkSkill(2, 3,  'Resolve',          'instant',  'self',   22, 3, 28, 'Grants a burst of shield and +15 Rage.', { legacy: 28 }),
   mkSkill(2, 4,  'Veil of Stone',    'instant',  'self',   26, 3, 14, 'Grants evasion and heavy damage reduction for 1-2 turns.', { legacy: 14 }),
   mkSkill(2, 5,  'Unbreakable Bastion','ultimate','self',  0,  5, 27, 'Ultimate (100 Rage): Massive shield, 2-turn damage reflection, debuff cleanse, and empowered counter.', { legacy: 27 }),
   // Branch B: Earthshaker
@@ -180,7 +180,7 @@ const SKILLS = [
   mkSkill(3, 0,  'Mend',             'instant',  'self',   20, 2, 15, 'Restores HP and cleanses 1 debuff or poison.', { legacy: 15 }),
   mkSkill(3, 1,  'Sanctum',          'instant',  'self',   24, 2, 30, 'Wraps you and all allies (including minions) in a petal shield.', { legacy: 30 }),
   mkSkill(3, 2,  'Verdant Roots',    'passive',  'self',   0,  0, 31, 'Passive: Regenerates HP at the start of each turn and boosts healing power.'),
-  mkSkill(3, 3,  'Revive',           'instant',  'self',   28, 4, 19, 'Places a Rebirth Seed that revives you once if knocked out.', { legacy: 19 }),
+  mkSkill(3, 3,  'Revive',           'instant',  'self',   28, 4, 19, 'Plants a Rebirth Seed. If you fall, it brings you back once.', { legacy: 19 }),
   mkSkill(3, 4,  'Bloom',            'instant',  'self',   30, 3, 31, 'Heavy team-wide heal plus a 2-turn regeneration buff.', { legacy: 31 }),
   mkSkill(3, 5,  'Worldtree Blessing','ultimate','self',   0,  5, 31, 'Ultimate (100 Rage): Massive team heal, full cleanse, Sanctum shield, Rebirth Seed, and haste.', { legacy: 31 }),
   // Branch B: Briar & Venom
@@ -193,17 +193,17 @@ const SKILLS = [
 
   // ================= 4: BOMBARDIER =================
   // Branch A: Demolition
-  mkSkill(4, 0,  'Cluster Bomb',     'shot',     'aim',    22, 2, 1,  'Splits mid-air into 3-5 mini-bombs that blanket a wide zone and carve craters.', { legacy: 0 }),
-  mkSkill(4, 1,  'Homing Rocket',    'shot',     'aim',    26, 2, 5,  'Rocket warhead. R1: raw unguided missile. R2: semi-directed guidance & ignores wind. R3+: full auto-homing lock.', { legacy: 5 }),
+  mkSkill(4, 0,  'Cluster Bomb',     'shot',     'aim',    22, 2, 1,  'Splits mid-air into small bombs that blanket a wide zone and carve craters.', { legacy: 0 }),
+  mkSkill(4, 1,  'Homing Rocket',    'shot',     'aim',    26, 2, 5,  'A rocket that learns to steer itself towards your foe as it grows.', { legacy: 5 }),
   mkSkill(4, 2,  'Blast Plating',    'passive',  'self',   0,  0, 10, 'Passive: Reduces splash/self-damage taken and deepens your craters.'),
-  mkSkill(4, 3,  'Kamikaze Beetle',  'instant',  'self',   30, 3, 18, 'Summons a bomb minion. R1: walks 2 turns & explodes (killable). R2: explodes + cluster shrapnel if hit. R3+: dodges all shots & detonates with cluster shrapnel.', { legacy: 18 }),
+  mkSkill(4, 3,  'Kamikaze Beetle',  'instant',  'self',   30, 3, 18, 'Sends out a walking bomb that marches to the nearest foe and blows up after two turns.', { legacy: 18 }),
   mkSkill(4, 4,  'Napalm Shell',     'shot',     'aim',    30, 3, 23, 'Ignites the crater for 2-3 turns, scorching enemies inside.', { legacy: 5 }),
-  mkSkill(4, 5,  'Carpet Airstrike', 'ultimate', 'ground', 0,  5, 23, 'Ultimate (100 Rage): Clockwork squadron drops 5-7 heavy bombs across a wide strip.', { legacy: 23 }),
+  mkSkill(4, 5,  'Carpet Airstrike', 'ultimate', 'ground', 0,  5, 23, 'Ultimate (100 Rage): Clockwork squadron drops heavy bombs across a wide strip.', { legacy: 23 }),
   // Branch B: Precision Tech
   mkSkill(4, 6,  'Burst Rifle',      'shot',     'aim',    20, 2, 4,  'Rapid 3-round linear burst with low gravity drop and bonus crit chance.', { legacy: 4 }),
   mkSkill(4, 7,  'Piercing Laser',   'targeted', 'line',   26, 2, 6,  'Aimable 2D rail-laser piercing shields, lined-up foes, and props. Higher ranks extend beam reach.', { legacy: 6 }),
-  mkSkill(4, 8,  'Overclock',        'passive',  'self',   0,  0, 8,  'Passive: Consecutive hits stack +5% damage (up to 3-5x) and trim cooldowns.'),
-  mkSkill(4, 9,  'Auto-Turret',      'targeted', 'ground', 28, 3, 18, 'Deploys a clockwork rotary turret (max 1) that fires at foes within its targeting radius for 3 turns. Higher ranks expand range.', { legacy: 18 }),
+  mkSkill(4, 8,  'Overclock',        'passive',  'self',   0,  0, 8,  'Passive: Every hit in a row adds 5% damage. At full power, your skills come back a turn sooner.'),
+  mkSkill(4, 9,  'Auto-Turret',      'targeted', 'ground', 28, 3, 18, 'Sets up a clockwork turret (max 1) that fires at foes in range for 3 turns. Higher ranks reach further.', { legacy: 18 }),
   mkSkill(4, 10, 'EMP Pulse',        'targeted', 'ground', 30, 3, 9,  'Strips enemy shields, drains enemy Rage, and adds +1 turn to their cooldowns.', { legacy: 9 }),
   mkSkill(4, 11, 'Orbital Solar Beam','ultimate','ground', 0,  5, 20, 'Ultimate (100 Rage): Giant sky-to-ground laser dealing heavy true damage and carving a deep trench.', { legacy: 23 }),
 
@@ -211,10 +211,10 @@ const SKILLS = [
   // Branch A: Soulreaper
   mkSkill(5, 0,  'Shadow Bolt',      'shot',     'aim',    20, 2, 17, 'Cursed orb dealing dark damage and applying Wither (-def/-heal for 2 turns).', { legacy: 17 }),
   mkSkill(5, 1,  'Soul Siphon',      'targeted', 'foe',    24, 2, 16, 'Drains HP from a foe within range, healing you and granting Rage. Higher ranks expand reach.', { legacy: 16 }),
-  mkSkill(5, 2,  "Reaper's Tally",   'passive',  'self',   0,  0, 29, 'Passive: Permanently gains +5% (R1) / +10% (R2+) Attack for the battle per enemy killed.'),
+  mkSkill(5, 2,  "Reaper's Tally",   'passive',  'self',   0,  0, 29, 'Passive: Every enemy you defeat makes your Attack stronger until the battle ends.'),
   mkSkill(5, 3,  'Plague Cloud',     'targeted', 'ground', 28, 3, 17, 'Lingering dark miasma for 3 turns that poisons and delays foes inside.', { legacy: 17 }),
-  mkSkill(5, 4,  'Hex of Frailty',   'targeted', 'foe',    26, 3, 14, 'Curses a foe to take +25-45% extra damage for 2 turns and blocks shields.', { legacy: 17 }),
-  mkSkill(5, 5,  'Death Sentence',   'ultimate', 'foe',    0,  6, 29, 'Ultimate (100 Rage): Instant-kills non-boss foes (up to 100% HP at R3); massive true damage + execute under 20-30% HP on Bosses.', { legacy: 5 }),
+  mkSkill(5, 4,  'Hex of Frailty',   'targeted', 'foe',    26, 3, 14, 'Curses a foe: its shield breaks and every hit hurts it more.', { legacy: 17 }),
+  mkSkill(5, 5,  'Death Sentence',   'ultimate', 'foe',    0,  6, 29, 'Ultimate (100 Rage): Ends a weakened foe at once. Bosses take massive damage, and fall when little health is left.', { legacy: 5 }),
   // Branch B: Dominion
   mkSkill(5, 6,  'Raise Husk',       'instant',  'self',   22, 2, 18, 'Summons a skeletal beetle minion (max 2-3) that fights on its own turns.', { legacy: 18 }),
   mkSkill(5, 7,  'Bone Ward',        'instant',  'self',   22, 2, 11, 'Wraps you and your minions in bone armor that reflects incoming damage.', { legacy: 11 }),
