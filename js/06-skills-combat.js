@@ -102,6 +102,7 @@ function drawProjectileVfx(p) {
     ctx.restore();
     return true;
   }
+  if (p.bare != null) return drawBareShot(p);
   if (p.rawId === 15) { // Gravity Well: deep cosmic purple singularity orb!
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -369,6 +370,19 @@ function drawProjectileVfx(p) {
   return drawVfxCell('projectiles', idx, p.x, p.y, sz, 1, ang, 1);
 }
 
+// What a hero throws without a weapon: a painted picture for every class
+const BARE_CELL = [0, 7, -1, -1, 2, 3];
+const BARE_STONE = imageOf('images/projectiles/b4-pillar.webp?v=atlas168');
+function drawBareShot(p) {
+  const cell = BARE_CELL[p.bare], ang = Math.atan2(p.vy, p.vx), left = p.vx < 0;
+  light(p.x, p.y, 44, BARE_TAIL[p.bare] + '66');
+  if (cell >= 0) return drawVfxCell('projectiles', cell, p.x, p.y, 64, left ? -1 : 1, left ? Math.PI - ang : ang, 1);
+  const im = p.bare === 2 ? BARE_STONE : BIOME1_PROJ_ARTS.acorn;
+  if (!im?.naturalWidth) return false;
+  const h = 34, w = h * im.naturalWidth / im.naturalHeight;
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.age * (left ? -7 : 7)); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+  return true;
+}
 function stepProjectileFxDrop2(p, dt) {
   if (!B || !p || p.age < 0) return;
   p._fxT = (p._fxT || 0) + dt;
@@ -435,6 +449,8 @@ function passiveRank(u, id) {
   return kitOf(u).skills[id] || 0;
 }
 
+// How much of a burning or poisoned ground reaches a creature: flying ones feel a fifth
+const groundShare = u => u.npc && ENEMY_3STATE[u.type]?.flying ? 0.2 : 1;
 // Effective attack including Reaper's Tally & Overclock & Windstride
 function effectiveAtk(u) {
   let mult = 1;
@@ -560,9 +576,9 @@ function onEntityKilled(victim, killer) {
   }
   for (const u of alive()) {
     if (u.team === victim.team) continue;
-    // Necromancer class identity: +12 Rage & heal 8% HP whenever any unit dies
+    // Necromancer class identity: a little Rage & heal 8% HP whenever any unit dies
     if (!u.npc && kitHas(u, 5)) {
-      u.rage = Math.min(100, u.rage + 12);
+      u.rage = Math.min(100, u.rage + RAGE.kill);
       const h = Math.max(4, Math.round(u.max * 0.08));
       heal(u, h);
     }
@@ -638,7 +654,7 @@ function onTurnStartDrop2(u) {
   if (typeof getTerrainScarAt === 'function' && u.hp > 0) {
     const footing = getTerrainScarAt(u.x);
     if (footing === 'burn') {
-      const eDmg = Math.max(4, Math.min(45, Math.round(u.max * 0.035)));
+      const eDmg = Math.max(u.npc && ENEMY_3STATE[u.type]?.flying ? 1 : 4, Math.round(Math.min(45, u.max * 0.035) * groundShare(u)));
       damage(u, eDmg);
       spawnSparks(u.x, u.y - 16, '#ff8e33', 10, 220);
       label(u, '🔥 Ember -' + eDmg, '#ff9842');
@@ -696,6 +712,12 @@ function onTurnStartDrop2(u) {
   for (const z of (B.zones || [])) {
     if (z.team === u.team) continue;
     if (Math.abs(u.x - z.x) <= z.rad) {
+      if (groundShare(u) < 1) { // high above it: only the heat reaches a flyer, and it does not catch fire
+        damage(u, Math.max(1, z.dmg * groundShare(u)));
+        label(u, 'Hovering above it', '#a8f0ff');
+        if (u.hp <= 0) return true;
+        continue;
+      }
       if (z.kind === 'napalm') {
         damage(u, z.dmg);
         u.scorch = true;

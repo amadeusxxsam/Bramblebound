@@ -109,11 +109,11 @@ function bookKill(t,rolls,luck=0){
 const SEALS=[['bronze','Bronze seal'],['silver','Silver seal'],['gold','Gold seal']]
 const sealNeed=t=>monBoss(t)?[8,20,40]:[12,35,80]
 const bookPage=t=>Math.max(0,bookPages().findIndex(p=>p.list.includes(t)))
-const sealGive=(t,k)=>{const b=1+bookPage(t)*.5+(monBoss(t)?1:0);return [{g:Math.round(200*b),xp:Math.round(80*b)},{d:Math.round(4*b),whetstone:Math.round(3*b),xp:Math.round(160*b)},{d:Math.round(8*b),a:Math.round(10*b),sunstone:Math.round(2*b)}][k]}
-const findGive=t=>monBoss(t)?{d:20,a:30}:{d:8,a:10}
+const sealGive=(t,k)=>{const b=1+bookPage(t)*.5+(monBoss(t)?1:0);return [{g:Math.round(200*b),xp:Math.round(80*b)},{d:Math.round(2.5*b),whetstone:Math.round(3*b),xp:Math.round(160*b)},{d:Math.round(5*b),a:Math.round(8*b),[bookPage(t)>1?'sunstone':'whetstone']:Math.round((bookPage(t)>1?1:4)*b)}][k]}
+const findGive=t=>monBoss(t)?{d:11,a:20}:{d:4,a:7}
 // The prize for a whole biome is worth what that biome is worth: its own finds and stones for that stretch of the road. Astral Cores begin with the ruins.
-const PAGE_GIVE=[{d:15,a:20,whetstone:6,mossback_heartstone:1},{d:25,a:35,sunstone:2,biolume_gland:4},{d:40,a:60,sunstone:5,royal_honeycore:3},{d:60,a:100,sunstone:6,astral_core:1}]
-const pageGive=i=>PAGE_GIVE[i]||{d:60+(i-3)*20,a:100+(i-3)*30,astral_core:i-2}
+const PAGE_GIVE=[{d:9,a:20,whetstone:6,mossback_heartstone:1},{d:15,a:35,whetstone:12,biolume_gland:4},{d:25,a:60,sunstone:4,royal_honeycore:3},{d:36,a:100,sunstone:5,astral_core:1}]
+const pageGive=i=>PAGE_GIVE[i]||{d:36+(i-3)*12,a:100+(i-3)*30,astral_core:i-2}
 const bookPages=()=>BOOK_BIOMES().map((rows,i)=>({i,name:WORLD_BIOMES[i].name,col:WORLD_BIOMES[i].accent,list:[...new Set(rows.flat()),...(BOOK_CALLED[i]||[])].sort((a,b)=>monBoss(a)-monBoss(b))}))
 function bookDue(t){
  const s=bookState(),l=[];sealNeed(t).forEach((n,k)=>{if((s.parts[t]||0)>=n&&!s.paid[t+':'+k])l.push([t+':'+k,sealGive(t,k)])})

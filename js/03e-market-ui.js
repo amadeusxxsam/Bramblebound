@@ -4,7 +4,7 @@
 // Everything here is paid with coins and gems earned by playing. The painted parts are in images/ui/market.
 
 const MK_PER=8
-const MK_STALLS=[['Weapons','wpn_g3_sun_axe'],['Armor','set_l_sunstrider_s4'],['Rare finds','ui_gems'],['Deals','ui_gold_coin'],['Arena','ui_arena_token'],['Potions','cons_heal_s'],['Lucky wheel','wild_clover'],['Chests','ui_chest']]
+const MK_STALLS=[['Weapons','wpn_g3_sun_axe'],['Armor','set_l_sunstrider_s4'],['Rare finds','ui_gems'],['Deals','ui_gold_coin'],['Arena','ui_arena_token'],['Potions','cons_heal_s'],['Lucky wheel','wild_clover'],['Chests','ui_chest'],['Repair parts','ui_durability_anvil']]
 const mkArt=n=>`<img src="images/ui/market/${n}.webp?v=atlas162" alt="" draggable="false">`
 
 /* ---------- Market levels ---------- */
@@ -57,7 +57,7 @@ function mkRestock(){
  if(mkBusy)return
  const s=mkStockNow(),price=MK_RESTOCK[s.used];if(price===undefined)return toast('No more restocking until the next delivery')
  if(!pay(price))return
- s.past=mkStock().list;s.used++;s.seed=Math.floor(rand()*1e9);s.lv=S.lv;save();chime('coin');selection=-1;bagPage=0;drawMarket.cat=-1;drawBag()
+ s.past=mkStock().list;s.used++;s.parts={};s.seed=Math.floor(rand()*1e9);s.lv=S.lv;save();chime('coin');selection=-1;bagPage=0;drawMarket.cat=-1;drawBag()
 }
 // percent off a ware right now
 const mkOff=x=>{if(offer(x)||x.cid!==x.i)return 0;const k=mkStock().deals.indexOf(x.cid);return k<0?0:mkLv().off+(k?0:15)}
@@ -73,6 +73,7 @@ function mkPool(){
 }
 function mkList(){
  if(category===5)return itemsHere()
+ if(category===8)return mkParts().map(p=>-3-MAT_BY_ID[p.id].idx)
  if(category>5)return []
  const s=mkStock();let ids=mkPool()
  if(mkKind){const only=ids.filter(i=>mkKindOf(item(i))===mkKind);if(only.length)ids=only;else mkKind=''}
@@ -84,11 +85,26 @@ function mkList(){
 function mkSortBy(n){fOrder=fOrder===n?0:n;chime('page');setPage(0)}
 function mkFirst(k){mkKind=mkKind===k?'':k;chime('page');setPage(0)}
 
+/* ---------- Repair parts ---------- */
+// Five of the eight materials that mend gear, five to ten of each. Other ones come with the next delivery or a restock.
+const MK_PARTS={ironwood_ore:30,copper_shard:30,cinder_charcoal:60,heartwood:30,woven_sinew:30,amber_sap:35,gossamer_silk:35,spring_dew:30}
+for(const id in MK_PARTS)if(MAT_BY_ID[id])MAT_BY_ID[id].source+=', sometimes the Market'
+function mkParts(){
+ const s=mkStockNow(),R=mkSeeded(s.seed+31)
+ return Object.keys(MK_PARTS).map(id=>[R(),id,5+Math.floor(R()*6)]).sort((a,b)=>a[0]-b[0]).slice(0,5).map(([,id,n])=>({id,n:Math.max(0,n-(s.parts?.[id]||0)),of:n,price:Math.round(MK_PARTS[id]*(1-mkLv().cut/100))}))
+}
+const mkPartOf=i=>i<0&&i>-1000?mkParts().find(p=>MAT_BY_ID[p.id].idx===-3-i):null
+function mkPartBuy(n){
+ const p=mkPartOf(selection);if(!p||p.n<1)return false
+ n=Math.min(n,p.n);if(!pay(p.price*n))return false
+ const s=mkStockNow();(s.parts??={})[p.id]=(s.parts[p.id]||0)+n;addMat(p.id,n);questDid('buy');save();toast(`Bought ${n} × ${MAT_BY_ID[p.id].name}`);drawBag();return true
+}
+
 /* ---------- Prizes ---------- */
 // w = chances out of 100. "give" hands the prize over and may say more about it.
 // The wheel carries eight prizes. They change with the Market's stock, and a better Market puts richer ones on it.
 function mkWheel(){
- const k=mkStep(),gold=n=>Math.round(n*mkLv().gold/50)*50,small=gold(400),big=gold(2000),gems=5+k,heap=25+5*k,rare=Math.floor((k+1)/2),top=k>1?3:2
+ const k=mkStep(),gold=n=>Math.round(n*mkLv().gold/50)*50,small=gold(400),big=gold(2000),gems=3+Math.floor(k/2),heap=16+3*k,rare=Math.floor((k+1)/2),top=k>1?3:2
  const R=mkSeeded(mkStockNow().seed+7),take=(pool,n)=>{pool=pool.slice();return [...Array(n)].map(()=>pool.splice(Math.floor(R()*pool.length),1)[0])}
  const drink=(id,n)=>({icon:id,n:'×'+n,name:n+' '+CONS_BY_ID[id].name+(n>1?'s':''),give(){addCons(id,n)}})
  const stuff=(id,n)=>({icon:id,n:'×'+n,name:n+' '+MAT_BY_ID[id].name+(n>1?'s':''),give(){addMat(id,n)}})
@@ -101,7 +117,7 @@ function mkWheel(){
   {icon:'ui_gems',n:'×'+heap,name:heap+' gems',give(){S.d+=heap}},
   {icon:'ui_arena_token',n:'×'+(8+3*k),name:(8+3*k)+' arena tokens',give(){S.a+=8+3*k}},
   ...(gear?[{icon:gear.id,n:'',name:gear.name,give(){grantItem(gear.id);return {line:'A new piece for your Bag'}}}]:[]),
-  ...(k>2?[stuff('astral_core',2)]:[stuff('sunstone',3+k)])
+  stoneAt()==='whetstone'?stuff('ward_scroll',2):stoneAt()==='sunstone'||k<3?stuff('sunstone',2+Math.floor(k/2)):stuff('astral_core',1)
  ],3)
  const coin={icon:'ui_gold_coin',n:hbNum(small),name:hbNum(small)+' gold',give(){S.g+=small}}
  const put=(p,w,col,big)=>({...p,w,col,big})
@@ -162,7 +178,8 @@ const mkCost=x=>offer(x)?`${_fIco('ui_arena_token',22)}${x.arenaCost}`:`${_fIco(
 const mkBurst=(off,best)=>`<i class="mk-deal ${best?'best':''}"><b>-${off}%</b>${best?'<small>Best deal</small>':''}</i>`
 function mkWare(i,j){
  if(i===undefined)return '<span class="mk-ware none"></span>'
- const on=selection===i?'on':''
+ const on=selection===i?'on':'',part=mkPartOf(i)
+ if(part){const m=MAT_BY_ID[part.id];return `<button class="mk-ware ${on} ${part.n?'':'shut'}" data-grade="${m.rar||0}" style="--j:${j};--rim:${m.col}" onclick="pick(${i})" title="${m.name}, ${part.n} of ${part.of} left"><span class="mk-pic">${_fIco(m.id,104)}</span><span class="mk-left">${part.n?part.n+' left':'Sold out'}</span><span class="mk-board"><b>${m.name}</b><em class="${S.g<part.price?'short':''}">${_fIco('ui_gold_coin',20)}${part.price}</em></span></button>`}
  if(i<0){const c=CONSUMABLE_CATALOG[-1000-i];return `<button class="mk-ware ${on}" style="--j:${j};--rim:${c.col}" onclick="pick(${i})" title="${c.name}"><span class="mk-pic">${_fIco(c.id,104)}</span><span class="mk-board"><b>${c.name}</b><em class="${consPoor(c)?'short':''}">${_fIco(c.gems?'ui_gems':'ui_gold_coin',20)}${c.gems||c.price}</em></span></button>`}
  const x=item(i),off=mkOff(x),best=off&&mkStock().deals[0]===i,poor=offer(x)?S.a<x.arenaCost:S.g<cost(x),own=ownsCatalogItem(i),ok=canEquipItem(x).ok
  return `<button class="mk-ware ${on} ${ok?'':'shut'} ${off?'deal':''} ${best?'best':''}" data-grade="${x.rar}" style="--j:${j};--rim:${colors[x.rar]}" onclick="pick(${i})" title="${x.name}, ${titleOf(x)}, level ${x.reqLv}, power ${x.power}${off?`. ${off}% off until the next delivery`:''}${own?'. You own one':''}">${off?'<span class="mk-shine" aria-hidden="true"></span>':''}<span class="mk-pic">${_fIco(x.id,110)}</span><span class="mk-board">${own?'<i class="mk-own">✓</i>':''}<b>${x.name}</b><em class="${poor?'short':''}">${mkCost(x)}</em></span>${off?mkBurst(off,best):''}</button>`
@@ -170,6 +187,11 @@ function mkWare(i,j){
 // What is picked and what it costs, above the shopkeeper on the cobbles. The round button lets Pip step in and try it on.
 function mkMirror(){
  const i=selection,side=(fn,ic,l,t)=>`<button onclick="${fn}" title="${t}"><span>${ic}</span><b>${l}</b></button>`
+ const part=mkPartOf(i)
+ if(part){
+  const m=MAT_BY_ID[part.id],all=Math.min(5,part.n),need=S.bag.reduce((n,id)=>n+(item(id).i>=0&&getRepairCost(id)?.inputs[part.id]||0),0)
+  return `<section class="mk-try"><div class="mk-plaque" style="--rim:${m.col}"><h2>${m.name}</h2><p class="hb-kind">You have <b class="hb-n">${hbNum(getMat(m.id))}</b>${need?`, your worn gear needs <b class="hb-n">${need}</b>`:''}</p><p class="hb-say">${m.desc}</p><p class="hb-kind">${part.n} of ${part.of} left in this delivery</p><div class="hb-acts row">${hbBtn(part.n?`Buy ${fgGold(part.price)}`:'Sold out','mkBuy()','brass big',!part.n||S.g<part.price)}${all>1?hbBtn(`${all===5?'Five':all} ${fgGold(part.price*all)}`,`mkBuy(${all})`,'plain big',S.g<part.price*all):''}</div></div><div class="mk-stage">${mkKeeper()}</div>${mkDelivery()}</section>`
+ }
  if(i<0){
   const c=CONSUMABLE_CATALOG[-1000-i];if(!c)return `<section class="mk-try"><div class="mk-stage">${mkKeeper()}</div>${mkDelivery()}</section>`
   return `<section class="mk-try"><div class="mk-plaque" style="--rim:${c.col}"><h2>${c.name}</h2><p class="hb-kind">You have <b class="hb-n">${hbNum(getCons(c.id))}</b></p>${consNote(c)}<p class="hb-say">${c.desc}</p><div class="hb-acts row">${hbBtn(`Buy ${consPrice(c)}`,'mkBuy()','brass big',consPoor(c))}${c.daily?'':hbBtn(`Five ${consPrice(c,5)}`,'mkBuy(5)','plain big',consPoor(c,5))}</div></div><div class="mk-stage">${mkKeeper()}</div>${mkDelivery()}</section>`
@@ -189,6 +211,7 @@ function mkDelivery(){
 // The bar under the shelves: one icon for each kind of ware (a click shows only that kind, another click everything), and three ways to sort.
 function mkBar(){
  if(category===5)return `<div class="mk-foot"><p class="mk-always">Drinks never run out</p></div>`
+ if(category===8)return `<div class="mk-foot"><p class="mk-always">Parts for mending gear. Other ones come with every delivery</p></div>`
  const kinds=new Map();for(const i of mkPool().sort((a,b)=>item(a).slot-item(b).slot||a-b)){const x=item(i),k=mkKindOf(x);if(!kinds.has(k))kinds.set(k,x)}
  const name=x=>x.slot?slots()[x.slot].replace(/ I+$/,''):category===0?unlockedClasses().length>2?jobs()[x.classes?.[0]??0]+' weapons':'this weapon type':'Weapons'
  return `<div class="mk-foot"><div class="mk-kinds">${[...kinds].map(([k,x])=>`<button class="${mkKind===k?'on':''}" onclick="mkFirst('${k}')" aria-pressed="${mkKind===k}" title="${mkKind===k?'Show everything again':'Only '+name(x)}">${_fIco(x.id,40)}</button>`).join('')}</div>
@@ -206,7 +229,7 @@ function drawMarket(items,n){
  if(category===6||category===7)items=[]
  if(hubLast!=='market'){mkFace='man';mkUp=false}
  const lv=mkStep()+1,pct=S.shopEnd?clamp(Math.round((1-left6('shop')/dur6[S.shop||1])*100),3,100):0
- const enter=hubShell('market','The Market',category===3?`These deals end in ${mkClock(mkWait12())}`:lv>1?`You pay ${mkLv().cut}% less here`:'Open all night',`${MK_AIR}<nav class="mk-post">${MK_STALLS.map(([l,ic],j)=>`<button class="${category===j?'on':''}" style="--i:${j}" onclick="mkGo(${j})">${_fIco(ic,30)}<b>${l}</b>${j===6&&mkFree()?'<sup>Free</sup>':''}</button>`).join('')}
+ const enter=hubShell('market','The Market',category===3?`These deals end in ${mkClock(mkWait12())}`:lv>1?`You pay ${mkLv().cut}% less here`:'Open all night',`${MK_AIR}<nav class="mk-post">${MK_STALLS.map(([l,ic],j)=>`<button class="${category===j?'on':''}" style="--i:${j};order:${j===8?55:j*10}" onclick="mkGo(${j})">${_fIco(ic,30)}<b>${l}</b>${j===6&&mkFree()?'<sup>Free</sup>':''}</button>`).join('')}
    <button class="fg-btn mk-rank ${S.shopEnd?'building':lv<5&&S.g>=500*lv?'can':''}" onclick="mkUpgrade()" title="Better prices, deals, prizes and chests"><span class="mk-anvil">${_fIco('ui_durability_anvil',46)}${lv<5?'<u aria-hidden="true"></u>':''}</span><span class="mk-lvl"><small>Market</small><b>Level ${lv}</b></span>${mkStars(lv)}${S.shopEnd?`<s><i style="width:${pct}%"></i></s><em id="mkbuild">${timer6(left6('shop'))} left</em>`:`<em>${lv<5?'Upgrade':'Fully built'}</em>`}</button></nav>
   <div class="mk-floor c${category} ${drawMarket.cat===category?'':'fresh'}">${category===6?mkWheelRoom():category===7?mkChestRoom():mkShelves(items,n)}</div>${mkUp?mkUpCard():''}`)
  drawMarket.cat=category;drawMarket.face=mkFace;mkManGo()
@@ -235,7 +258,8 @@ function mkUpCard(){
 let mkBusy=false
 function mkBuy(n=1){
  const from=M.querySelector('.mk-ware.on .atlas-ico'),pic=from?.outerHTML,at=from&&mkAt(from),coins=S.g+S.a+S.d
- if(selection<0){const c=CONSUMABLE_CATALOG[-1000-selection];if(!consBuy(c,n))return;toast(`Bought ${n>1?n+' × ':''}${c.name}`);drawBag()}
+ if(mkPartOf(selection)){if(!mkPartBuy(n))return}
+ else if(selection<0){const c=CONSUMABLE_CATALOG[-1000-selection];if(!consBuy(c,n))return;toast(`Bought ${n>1?n+' × ':''}${c.name}`);drawBag()}
  else act(1,7)
  if(S.g+S.a+S.d<coins){chime('coin');mkSoldAt=performance.now();if(mkFace!=='man'){mkFace='man';drawBag()}if(pic)mkFly(pic,at)} // the shopkeeper steps back in to take the coin
 }

@@ -71,7 +71,7 @@ function empower6(i,u,r){
  if(i===24||i===27)u.mirror=true
  if(i===25)heal(u,15)
  if(i===27||i===28)u.shield+=i===27?45:30
- if(i===25||i===28)u.rage=Math.min(100,u.rage+(i===25?20:15))
+ if(i===25||i===28)u.rage=Math.min(100,u.rage+(i===25?14:10))
  if(i===30||i===31)for(let a of alive())if(a.team===u.team){if(i===30)a.shield+=24;else heal(a,32)}
 }
 
@@ -252,7 +252,7 @@ function magicStep7(dt){
  }
  if(t>[1.14,1.68,1.36,1.55,m.stop?m.stop+.39:1.13][j]){
  if(m.hit.size&&!u.npc)B.hits++
- u.rage=Math.min(100,u.rage+(m.hit.size?10:4))
+ u.rage=Math.min(100,u.rage+(u.npc?m.hit.size?10:4:m.hit.size?RAGE.skill:RAGE.skillMiss))
  B.state='wait';B.elapsed=0;B.magic=null
  }
 }

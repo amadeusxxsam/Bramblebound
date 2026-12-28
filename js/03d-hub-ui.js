@@ -26,7 +26,18 @@ const BAG_TABS=[['All','ui_chest'],['Weapons','wpn_g3_sun_axe'],['Armor','set_l_
 // One of the twelve places on the hero
 function hbSlot(j){
  const id=S.eq[j],x=id>=0?item(id):null,shut=j===7&&(S.reb||0)<1
- return `<button class="fg-tile hb-slot ${x?'':'empty'} ${x?.isBroken?'is-broken':''} ${filterSlot===j||x&&selection===id?'chosen':''}" data-slot="${j}" data-grade="${x?x.rar:0}" onclick="openSlot(${j})" title="${slots()[j]}${x?', '+x.name+(x.u?' +'+x.u:'')+'. Click to see gear for this place, double-click to take it off':shut?', opens after a rebirth':', empty'}">${x?hbArt(x,42):`<span class="ghost">${art(j?j+11:0,30)}</span>`}${x?.u?fgPlus(x.u):''}${x&&selection===id?hbI(id):''}</button>`
+ return `<button class="fg-tile hb-slot ${x?'':'empty'} ${x?.isBroken?'is-broken':''} ${filterSlot===j||x&&selection===id?'chosen':''}" data-slot="${j}" data-grade="${x?x.rar:0}" onclick="openSlot(${j})" title="${slots()[j]}${x?', '+x.name+(x.u?' +'+x.u:'')+'. Click to see gear for this place, double-click to take it off':shut?', opens after a rebirth':', empty'}">${x?hbArt(x,42):`<span class="ghost">${art(j?j+11:0,30)}</span>`}${x?.u?fgPlus(x.u):''}${x&&selection===id?hbI(id):''}${x?wearBar(x):''}</button>`
+}
+// How whole a piece still is: green, amber below half, red below a fifth
+function wearBar(x){const p=Math.round((x.durPct??1)*100);return `<s class="wear" title="Durability ${x.dur} of ${x.maxDur}"><i class="${p<WEAR_LOW?'is-broken':p<50?'is-worn':''}" style="width:${Math.max(p,6)}%"></i></s>`}
+const WEAR_LOW=20
+// Before a battle: what you wear is about to break. Returns true when it stops to ask; go() runs if you want to fight anyway.
+function wornWarn(go){
+ const low=S.eq.filter(i=>i>=0).map(i=>[i,item(i)]).filter(([,x])=>x&&x.maxDur>0&&Math.round((x.durPct??1)*100)<WEAR_LOW).sort((a,b)=>a[1].durPct-b[1].durPct)
+ if(!low.length)return false
+ gameConfirm(low.length>1?`${low.length} pieces are nearly broken`:'A piece is nearly broken',`<div class="worn-list">${low.slice(0,6).map(([,x])=>`<span data-grade="${x.rar}">${_fIco(x.id,54)}<b>${x.name}</b><small>${x.isBroken?'Broken':`${x.dur} of ${x.maxDur}`}</small>${wearBar(x)}</span>`).join('')}</div>A broken piece only gives half of its strength.`,go,'Fight anyway',true)
+ const b=document.querySelector('#ig-confirm .cancel');b.textContent='Mend it first';b.onclick=()=>{closeGameConfirm();document.getElementById('levelUp')?.remove();upgradeBench(low[0][0])}
+ chime('armor_break');return true
 }
 // The set bonuses keep one line whatever you try on, so the hero and the places around them never move.
 function hbSetLine(sets){

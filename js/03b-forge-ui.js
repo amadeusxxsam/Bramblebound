@@ -130,7 +130,7 @@ function fgBench(uid){
  const state=['+'+x.u,aw?aw.name.split(' ')[0]:x.u>=4?'Ready':'From +4',S.socketUnlocked?(x.gem||0)+' of 3':'Locked',kind?'+'+(x.ref||0):'Not needed',x.ench?'Done':'None',nxt?'Tier '+(x.t+1):'Final']
  const usable=[st&&x.u<cap&&hasMats({[st.id]:st.qty,gold:st.gold}),x.u>=4&&!aw&&S.g>=80+x.u*20&&Object.values(AWAKEN_SKILLS).some(a=>getMat(a.totemId)>0),S.socketUnlocked&&(x.gem||0)<3&&S.d>=5,kind&&!x.ref&&hasMats(steel),!x.ench&&S.d>=10,nxt&&S.o>=20&&S.fr>=3]
  let title='',body='',cta=''
- const me=(badge='')=>fgCell(x.id,x.rar,74,badge)
+ const me=(badge='')=>`<span class="fg-rank">${fgCell(x.id,x.rar,74)}${badge}</span>`
  if(op5===0){
   const shards=S.shards||0,sure=sureUp&&shards>=10,risk=!sure&&x.u>=5&&x.u!==8&&x.u<12,max=x.u>=12,capped=!max&&x.u>=cap,ward=getMat('ward_scroll'),pct=sure?100:chance(x)
   if(max){title='Mastered';body=`<div class="fg-solo">${me(fgPlus(12))}</div><p class="fg-say">This piece has reached +12, the highest rank there is.</p>`}

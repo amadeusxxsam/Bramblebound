@@ -1012,16 +1012,16 @@ b,strong{color:var(--df-gold-hi)}
 small{color:var(--df-muted)}
 
 /* Weathered Forged-Iron & Hammered-Bronze Gothic Buttons (outside World Atlas) */
-button:not(.atlas-pin):not(.atlas-close):not(.af-btn):not(.atlas-pill):not(.ac-btn):not(.ac-x):not(.plain):not(.chest):not(.rad-slot):not(.rad-hub):not(.turnChip):not(.skillkey):not(.dbg-toggle-btn):not(.dbg-sk):not(.dbg-btn):not(.bhud-aim-btn):not(.bhud-aim-flip):not(.bhud-fire):not(.scope):not(.df-pause):not(.v-claim-btn):not(.fate-card):not(.v-icon-btn):not(.v-next-btn):not(.pm-btn):not(.pm-toggle):not(.pm-close):not(.ac-battle-orb):not(.ac-trial-orb):not(:is([class*="fg-"],[class*="bk-"],.hub *)){
+button:not(.arrow-badge):not(.atlas-pin):not(.atlas-close):not(.af-btn):not(.atlas-pill):not(.ac-btn):not(.ac-x):not(.plain):not(.chest):not(.rad-slot):not(.rad-hub):not(.turnChip):not(.skillkey):not(.dbg-toggle-btn):not(.dbg-sk):not(.dbg-btn):not(.bhud-aim-btn):not(.bhud-aim-flip):not(.bhud-fire):not(.scope):not(.df-pause):not(.v-claim-btn):not(.fate-card):not(.v-icon-btn):not(.v-next-btn):not(.pm-btn):not(.pm-toggle):not(.pm-close):not(.ac-battle-orb):not(.ac-trial-orb):not(:is([class*="fg-"],[class*="bk-"],.hub *)){
  background:linear-gradient(180deg,rgba(62,52,48,.78) 0%,rgba(34,27,28,.86) 46%,rgba(19,14,16,.92) 54%,rgba(38,30,30,.88) 100%),var(--df-skin-img) center/220px repeat!important;
  border:2px solid var(--df-iron)!important;
- border-radius:3px!important;
+ border-radius:26px!important;
  box-shadow:inset 0 1px 0 rgba(255,235,205,.3),inset 0 0 0 1px rgba(10,7,8,.92),inset 0 -3px 7px rgba(0,0,0,.88),0 0 0 2px #090607,0 5px 14px rgba(0,0,0,.86)!important;
  color:var(--df-ink)!important;
  text-shadow:var(--df-shadow)!important;
  filter:none!important;
 }
-button:not(.atlas-pin):not(.atlas-close):not(.af-btn):not(.atlas-pill):not(.ac-btn):not(.ac-x):not(.plain):not(.chest):not(.rad-slot):not(.rad-hub):not(.turnChip):not(.skillkey):not(.dbg-toggle-btn):not(.dbg-sk):not(.dbg-btn):not(.bhud-aim-btn):not(.bhud-aim-flip):not(.bhud-fire):not(.scope):not(.df-pause):not(.v-claim-btn):not(.fate-card):not(.v-icon-btn):not(.v-next-btn):not(.pm-btn):not(.pm-toggle):not(.pm-close):not(.ac-battle-orb):not(.ac-trial-orb):not(:is([class*="fg-"],[class*="bk-"],.hub *)):hover:not(:disabled){
+button:not(.arrow-badge):not(.atlas-pin):not(.atlas-close):not(.af-btn):not(.atlas-pill):not(.ac-btn):not(.ac-x):not(.plain):not(.chest):not(.rad-slot):not(.rad-hub):not(.turnChip):not(.skillkey):not(.dbg-toggle-btn):not(.dbg-sk):not(.dbg-btn):not(.bhud-aim-btn):not(.bhud-aim-flip):not(.bhud-fire):not(.scope):not(.df-pause):not(.v-claim-btn):not(.fate-card):not(.v-icon-btn):not(.v-next-btn):not(.pm-btn):not(.pm-toggle):not(.pm-close):not(.ac-battle-orb):not(.ac-trial-orb):not(:is([class*="fg-"],[class*="bk-"],.hub *)):hover:not(:disabled){
  border-color:var(--df-gold)!important;
  background:linear-gradient(180deg,rgba(88,70,58,.82) 0%,rgba(48,37,35,.88) 46%,rgba(28,20,21,.92) 54%,rgba(54,41,38,.88) 100%),var(--df-skin-img) center/220px repeat!important;
  box-shadow:inset 0 1px 0 rgba(255,240,192,.48),inset 0 0 14px rgba(214,167,82,.26),0 0 0 2px #090607,0 0 18px rgba(214,167,82,.42)!important;
@@ -8627,3 +8627,44 @@ p.bi-name{border-radius:23px;background:#0d0a0ce6;box-shadow:inset 0 0 0 1.5px #
 .goal-card{padding:10px 16px;border-radius:13px;background:#0d0a0ce0}.goal-prizes{display:flex;gap:16px;justify-content:center;margin:9px 0 0;padding-top:8px;border-top:1px solid #ffffff22}.goal-prizes span{display:flex;align-items:center;gap:2px;font:600 14px/1 var(--body);color:#f0dfb6;white-space:nowrap}.goal-prizes b{margin-left:5px}.goal-prizes .gl-star{width:14px;height:14px}.goal-prizes i{margin-left:5px;font-style:normal;color:#94ffbe}.goal-prizes .got b{color:#a99b80}
 .star-room{position:absolute;inset:0;z-index:70}.star-room>.forge.ar-fest{position:absolute;inset:0;width:100%;height:100%;border-radius:0}.v-next-btn.sw-btn{background:linear-gradient(#ffe39a,#d1912f)!important;color:#2b1a08!important;text-shadow:none!important;box-shadow:0 0 0 2px #fff0c0,0 0 20px #ffc84a90!important}.sw-btn span,.sw-btn i{color:#2b1a08!important;-webkit-text-fill-color:#2b1a08!important;text-shadow:none!important}
 .forge.ar-fest.star-wheel{grid-template:96px minmax(0,1fr) 78px/1fr}.star-wheel .ar-right .mk-wheel{scale:.68;margin:-100px -80px}
+/* ---------- v179 ---------- */
+/* one shape for every button: round ends, whatever its size */
+.forge .fg-btn,.forge .fg-btn.big,.forge .fg-pager .fg-btn,.forge .fg-fix .fg-btn,.forge .fg-panel .fg-btn.ember,.forge .mk-plaque .fg-btn.big,.forge .mk-restock,#mkprize .mp-acts .fg-btn,.ar-needs button,.forge .bi-go .fg-btn.big,.atlas-fs .ac-btn,.atlas-fs .af-btn,.v-claim-btn,.pm-btn,.fg-chip,#modal .panel.skills .insp-cta .ui-btn,#modal .panel.skills .insp-cta .ui-btn.primary:not(:disabled),#ig-confirm .ig-btn{border-radius:999px!important}
+.forge .fg-tab{clip-path:none!important;border-radius:999px}.forge .fg-tab:before,.forge .fg-tab:after{clip-path:none!important;border-radius:999px}
+.forge :is(.fg-tabbtn,.fg-pg,.fg-bag,.mk-kinds button,.mk-sorts button,.st-classes button),.dbg-toggle-btn{border-radius:999px!important}.forge .ar-bench{border-radius:26px}
+.tr-board button{border-radius:999px!important}
+.forge .mk-post button.mk-rank{border-radius:18px!important}.forge .mk-rank>em{border-radius:99px}
+/* the lucky wheel of a stage: large and free in the middle, one button in each corner */
+.forge.ar-fest.star-wheel{grid-template:92px minmax(0,1fr)/1fr;padding:18px 24px;background-size:cover;background-position:center}
+.star-wheel .ar-right{grid-row:2;gap:0}.star-wheel .ar-right .mk-wheel{scale:.96;margin:-8px 0 -14px}
+.star-wheel>.ar-acts{position:absolute!important;left:34px;right:34px;bottom:30px;display:flex;justify-content:space-between;pointer-events:none}.star-wheel>.ar-acts .fg-btn{pointer-events:auto;min-width:250px;height:58px;font-size:21px}
+.star-wheel .ar-got{position:absolute;right:20px;bottom:104px;max-width:270px;justify-content:center;flex-direction:column;text-align:center;padding:14px 20px;border-radius:18px;background:#140c08d8;box-shadow:inset 0 0 0 1.5px #ffd98a80}.star-wheel .ar-got:empty{display:none}
+/* the merchant at the crossroads */
+.fork-shop{display:flex;align-items:flex-end;gap:6px;height:100%;width:1180px}
+.fork-man{position:relative;flex:0 0 270px;height:462px}.fork-man .mk-man{position:absolute;left:-6px;bottom:-14px;filter:drop-shadow(0 12px 12px #000c)}.fork-man .mk-man canvas{display:block;width:276px;height:440px}
+.fork-word{position:absolute;left:40px;top:78px;width:200px;padding:13px 18px;border-radius:20px 20px 20px 4px;font:700 17px/1.25 var(--body);color:#3a2210;background:linear-gradient(#fff3d2,#ecd2a0);box-shadow:0 0 0 2px #8a5a2c,0 8px 16px #000a;z-index:3}
+.fork-cart{position:relative;flex:1;height:100%;max-height:486px;display:flex;flex-direction:column;align-self:center;padding:0 26px}
+.fork-cart:before{content:'';position:absolute;inset:34px 14px 24px;border-radius:12px;background:linear-gradient(#0009,#0003 30%,#0008),repeating-linear-gradient(90deg,#4a2d19 0 74px,#3b2212 74px 77px);box-shadow:inset 0 0 0 3px #7a4d28,inset 0 0 60px #000c,0 18px 30px #000b}
+.fork-roof{position:relative;z-index:3;height:74px;overflow:visible;pointer-events:none;filter:drop-shadow(0 9px 8px #000b)}.fork-roof img{position:absolute;left:-14px;top:-26px;width:calc(100% + 28px);height:112px;object-fit:fill}
+.fork .fork-wares{position:relative;z-index:2;flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch;padding:20px 16px 0}
+.fork .fork-wares article{position:relative;width:auto;gap:7px;padding:34px 14px 16px;border-radius:18px;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--t) 38%,transparent),transparent 58%),linear-gradient(#3a271a,#1a100a);box-shadow:inset 0 0 0 2px var(--t),inset 0 0 0 5px #120a06,inset 0 0 26px #000a,0 10px 18px #000b;animation:fg-rise .4s var(--lag) cubic-bezier(.2,.9,.3,1) both;transition:translate .18s,filter .25s,opacity .25s}
+.fork .fork-wares article:not(.gone):hover{translate:0 -6px}.fork .fork-wares article.gone{filter:grayscale(.8) brightness(.55)}.fork .fork-wares article.mine{box-shadow:inset 0 0 0 3px #ffd766,inset 0 0 0 6px #120a06,0 0 34px #ffb43a90}
+.fork-kind{position:absolute;top:11px;left:50%;translate:-50% 0;padding:4px 13px;border-radius:99px;font:800 13px/1 var(--body);white-space:nowrap;color:#1c1008;background:var(--t)}
+.fork-pic{position:relative;display:grid;place-items:center;height:128px;filter:drop-shadow(0 9px 8px #000b)}.fork-pic>b{position:absolute;right:-12px;bottom:2px;font:400 27px/1 var(--num);color:#fff2c4;text-shadow:0 2px 0 #3a1c08,0 0 6px #000}
+.fork .fork-wares h3{font-size:22px;min-height:46px;display:grid;place-items:center}.fork .fork-wares p{flex:1;font-size:14.5px;line-height:1.28;color:#e6d3ae;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fork-price{display:grid;justify-items:center;gap:3px}.fork-price s{font:700 14px/1 var(--num);color:#c9a988}.forge .fork-price .fg-btn.big{min-width:150px;padding:10px 20px}
+.fork .fork-sold{position:static;margin:0;padding:12px 26px;border-radius:99px;font:400 21px/1 var(--num);color:#2b1a08;background:linear-gradient(#ffe39a,#d1912f)}.fork .fork-sold.off{color:#bba88c;background:#0007}
+.fork-plank{position:relative;z-index:1;height:34px;pointer-events:none}.fork-plank img{position:absolute;left:-12px;top:-12px;width:calc(100% + 24px);height:52px;object-fit:fill}
+/* the bar under every piece you wear, and the word before a battle */
+.forge .hb-slot s.wear{position:absolute;left:8px;right:8px;bottom:4px;height:5px;border-radius:3px;background:#000d;box-shadow:0 0 0 1px #000a;overflow:hidden;z-index:2}.hb-slot s.wear i{border-radius:3px}
+.worn-list{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:4px 0 14px}.worn-list span{position:relative;display:grid;justify-items:center;gap:4px;width:132px;padding:10px 8px 14px;border-radius:12px;background:#0006;box-shadow:inset 0 0 0 1.5px #c9843a80}.worn-list b{font-size:14.5px;line-height:1.1;text-align:center}.worn-list small{font-size:14px;color:#ffb48a}
+.worn-list s{position:absolute;left:12px;right:12px;bottom:6px;height:5px;border-radius:3px;background:#000}.worn-list s i{display:block;height:100%;border-radius:3px;background:#e0453b}
+/* what gear a biome asks for */
+.ac-gear{margin:8px 0 2px;padding:8px 12px;border-radius:12px;font:700 14px/1.2 var(--body);color:#ffd2a8;background:#3a140ab0;box-shadow:inset 0 0 0 1px #ff8a5a70}.ac-gear small{display:block;margin-top:3px;font:600 12.5px/1.25 var(--body);color:#f0cdb4}.ac-gear.ok{color:#c8ffce;background:#10321ab0;box-shadow:inset 0 0 0 1px #6fe08a70}.ac-gear.ok small{color:#cfe8cd}
+/* Forge: the rank hangs outside the frame, so the piece is seen whole */
+.fg-rank{position:relative;display:inline-block;line-height:0}.forge :is(.fg-shift,.fg-solo) .fg-rank>.fg-plus{right:-15px;top:-9px;width:34px;height:34px}.forge :is(.fg-shift,.fg-solo) .fg-rank .fg-plus b{font-size:16px}
+.mk-post{gap:3px}.forge .mk-post button:not(.fg-btn){height:46px}.forge .mk-post .mk-rank{order:99}
+.mk-left{position:absolute;right:0;top:82px;z-index:2;padding:4px 9px;border-radius:99px;font:800 13px/1 var(--body);color:#ffe9b8;background:#24140cf0;box-shadow:0 0 0 1.5px #c99856,0 3px 6px #000a}
+.arrow-badge{position:absolute;left:214px;bottom:104px;z-index:6;display:flex;align-items:center;gap:7px;height:40px;padding:0 15px 0 7px;border:0;border-radius:99px;color:#f3e2ba;font:700 14.5px/1 var(--body);background:#170f0bee;box-shadow:inset 0 0 0 1.5px var(--c),0 3px 8px #0008;cursor:pointer}
+.arrow-badge b{font:400 23px/1 var(--num);color:#fff3cf}.arrow-badge.low{color:#ffd0b4;box-shadow:inset 0 0 0 2px #ff6b4a,0 0 14px #ff5a3660}.arrow-badge.low b{color:#ff9a7a}
+.arrow-badge+.streak-badge{bottom:150px}

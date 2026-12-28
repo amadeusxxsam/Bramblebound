@@ -23,14 +23,15 @@ const PATH_CARDS={
 function pathPrize(n,b,fresh){
  const k=BIOME_PAY[Math.min(b,BIOME_PAY.length-1)],g=v=>({icon:'ui_gold_coin',id:'g',n:Math.round(v*k/10)*10,name:'Gold',tier:0}),a=v=>({icon:'ui_arena_token',id:'a',n:Math.round(v*k),name:'Tokens',tier:1}),d=v=>({icon:'ui_gems',id:'d',n:Math.round(v*k),name:'Gems',tier:1})
  const m=(id,v,t)=>({icon:id,id,n:v,name:MAT_BY_ID[id].name,tier:t}),chest=key=>{const x=mkChestItem(mkPick(AR_ODDS[key]));return {icon:x.id,id:x.id,n:1,name:x.name,tier:x.tier,gear:1}}
- if(n==='extra')return fresh?[()=>g(900),()=>a(3),()=>d(6),()=>m('whetstone',4,1),()=>m('sunstone',2,2)][Math.floor(rand()*5)]():g(250)
+ if(n==='extra')return fresh?[()=>g(900),()=>a(3),()=>d(4),()=>m('whetstone',4,1),()=>stoneOpen('sunstone')?m('sunstone',1,2):m('ward_scroll',1,2)][Math.floor(rand()*5)]():g(250)
  if(!fresh)return g(120+n*40)
- return [()=>g(600),()=>a(4),()=>m('whetstone',5,1),()=>chest('silver'),()=>d(10),()=>a(8),()=>m('sunstone',4,2),()=>chest('star')][n-1]()
+ return [()=>g(600),()=>a(4),()=>m('whetstone',5,1),()=>chest('silver'),()=>d(6),()=>a(8),()=>stoneOpen('sunstone')?m('sunstone',2,2):m('ward_scroll',2,2),()=>chest('star')][n-1]()
 }
 function pathGive(p){if(p.gear)grantItem(p.id);else if(p.id==='g'||p.id==='a'||p.id==='d')S[p.id]+=p.n;else addMat(p.id,p.n)}
 
 /* ---------- The walk ---------- */
-function pathStart(){
+function pathStart(sure){
+ if(sure!==true&&wornWarn(()=>pathStart(true)))return
  const st=arState(),fresh=arLeft('path',PATH_DAY)>0
  arCount('path');peakNote()
  const top=arTop();start(13,Math.floor(rand()*8))

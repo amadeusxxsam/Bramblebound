@@ -615,13 +615,23 @@ function b2Strike(u, target, o) {
 function stepBiome2Act(act, dt) {
   const u = act.u;
   if (act.kind === 'b2_leap') {
-    const o = act.o, far = Math.abs(act.stopX - act.homeX), air = clamp(far / 1900, o.style === 'slash' ? .46 : .34, .8);
+    const o = act.o, far = Math.abs(act.stopX - (act.phase === 'back' ? act.homeX : act.fromX ?? act.homeX)), air = clamp(far / 1900, o.style === 'slash' ? .46 : .34, .8);
     B.watch += (clamp((u.x + act.target.x) / 2, 180, worldW() - 180) - B.watch) * Math.min(1, dt * 6);
     if (act.phase === 'crouch') {
-      if (act.t >= .24) { act.phase = 'go'; act.t = 0; b2Sfx('leap'); }
+      if (act.t < .24) return;
+      act.fromX = u.x; act.t = 0;
+      // the blade mantis runs up first and only leaps when it is close
+      const runX = clamp(act.target.x + act.side * 250, 60, worldW() - 60);
+      if (o.style === 'slash' && (u.x - runX) * act.side > 90) { act.phase = 'run'; act.runX = runX; b2Sfx('charge'); }
+      else { act.phase = 'go'; b2Sfx('leap'); }
+    } else if (act.phase === 'run') {
+      const dx = act.runX - u.x, stepX = Math.min(Math.abs(dx), (380 + Math.min(1, act.t / .35) * 420) * dt);
+      u.x += Math.sign(dx) * stepX; u.y = floorAt(u.x); u._walking = true; u.moving = 1; u.dir = act.side > 0 ? -1 : 1;
+      if (rand() < dt * 34) spawnSmoke(u.x, u.y - 8, -Math.sign(dx) * 70, -30, 13, 'rgba(120,150,140,0.5)', .4, 1.4);
+      if (Math.abs(act.runX - u.x) < 4 || act.t > 3) { u._walking = false; act.fromX = u.x; act.phase = 'go'; act.t = 0; b2Sfx('leap'); }
     } else if (act.phase === 'go' || act.phase === 'back') {
       const go = act.phase === 'go';
-      const landed = b2Hop(u, go ? act.homeX : act.stopX, go ? act.stopX : act.homeX, act.t, air, o.height + far * .05);
+      const landed = b2Hop(u, go ? act.fromX : act.stopX, go ? act.stopX : act.homeX, act.t, air, o.height + far * .05);
       u.dir = act.side > 0 ? -1 : 1;
       if (go && act.t > air * .84 && !act.hit) { act.hit = true; if (act.target.hp > 0) b2Strike(u, act.target, o); }
       if (landed) {

@@ -166,8 +166,8 @@ function runBanner(big,small){
  G.querySelector('.ar-banner')?.remove()
  const e=document.createElement('div');e.className='ar-banner';e.innerHTML=`<b>${big}</b>${small?`<span>${small}</span>`:''}`;G.append(e);setTimeout(()=>e.remove(),1900)
 }
-function arenaRun(m,b){
- if(!arBiomeOpen(b))return
+function arenaRun(m,b,sure){
+ if(!arBiomeOpen(b)||!sure&&wornWarn(()=>arenaRun(m,b,true)))return
  arBiome=b;peakNote()
  start(m,b*13+Math.floor(rand()*8))
  B.run={biome:-1,last:b,from:b,key:m===9?'time':'waves',id:1,queue:[],cleared:0,won:{g:0,d:0,xp:0,a:0},loot:{}}
@@ -227,9 +227,9 @@ function arenaWheel(tier,lucky=false){
  const gold=(v,w,col,big)=>({icon:'ui_gold_coin',v,n:hbNum(v),name:hbNum(v)+' gold',w,col,big,give(){S.g+=v}})
  const gems=(v,w,col,big)=>({icon:'ui_gems',v,n:'×'+v,name:v+' gems',w,col,big,give(){S.d+=v}})
  const mat=(id,v,w,col,big)=>({icon:id,v,n:'×'+v,name:v+' '+MAT_BY_ID[id].name+(v>1?'s':''),w,col,big,give(){addMat(id,v)}})
- const lift=lucky?2:0
- return [gold(g([400,700,1100][j]),25-lift*3,'#a63a33'),mat('whetstone',n([3,5,8][j]),18,'#1c6b66'),gold(g([2000,3500,5500][j]),4+lift,'#d59a35',1),gems(n([5,8,12][j]),16-lift,'#5b3a86'),
-  gold(g([800,1400,2200][j]),14,'#2f5f9a'),gems(n([20,32,50][j]),4+lift,'#d59a35',1),mat('whetstone',n([6,10,14][j]),11,'#1c6b66'),mat(...[['sunstone',2],['sunstone',4],['astral_core',2]][j].map((v,i)=>i?n(v):v),8+lift,'#d59a35',1)]
+ const lift=lucky?2:0,stone=stoneAt(),best=stone==='whetstone'||j===0?['ward_scroll',[1,2,2][j]]:stone==='sunstone'||j===1?['sunstone',j+1]:['astral_core',2]
+ return [gold(g([400,700,1100][j]),25-lift*3,'#a63a33'),mat('whetstone',n([3,5,8][j]),18,'#1c6b66'),gold(g([2000,3500,5500][j]),4+lift,'#d59a35',1),gems(n([3,5,7][j]),16-lift,'#5b3a86'),
+  gold(g([800,1400,2200][j]),14,'#2f5f9a'),gems(n([12,19,30][j]),4+lift,'#d59a35',1),mat('whetstone',n([6,10,14][j]),11,'#1c6b66'),mat(...best,8+lift,'#d59a35',1)]
 }
 const arWheel=(list,turn=0,hub='ui_arena_token')=>`<div class="mk-wheel ar-wheel"><span class="mk-glow"></span><div class="mk-disc" style="transform:rotate(${turn}deg)">${mkWheelArt(list)}</div><span class="mk-hub">${_fIco(hub,50)}</span><div class="mk-rim">${mkArt('wheel_rim')}${seq(24).map(i=>`<i style="--a:${i*15}deg;--i:${i}"></i>`).join('')}</div><span class="mk-pin">${mkArt('wheel_pointer')}</span></div>`
 // Turns the disc under root until wedge i stands at the pin. The player asked for this turn, so it always turns, also with effects switched off.
@@ -421,9 +421,9 @@ const arCons=(id,tok,day)=>({key:id,icon:id,name:CONS_BY_ID[id].name,say:CONS_BY
 const AR_GOODS=()=>arGoods??=[
  {key:'crest',icon:'ui_chrysalis_crest',name:'Chrysalis Crest',say:'Be born again as another class.',tok:250,day:1,have:()=>S.crests||0,give(){S.crests=(S.crests||0)+1}},
  {key:'print',icon:'bp_mystery',name:'Unknown Blueprint',say:'Teaches you a recipe you do not know yet.',tok:90,day:1,give(){const id=rollBlueprintDrop(Math.min(4,1+Math.floor(S.clears/25)));if(!id){S.a+=90;return 'You know every blueprint for now. Your tokens came back'}unlockBlueprint(id,true);return 'Blueprint: '+(ITEM_BY_ID[id]||ARROW_BY_ID[id]).name}},
- arMat('belt_pouch_clasp',1,120,1),arMat('ward_scroll',1,25,3),arMat('sunstone',3,30,3),arMat('astral_core',1,35,3),arMat('boss_shard',2,40,2),
+ arMat('belt_pouch_clasp',1,120,1),arMat('ward_scroll',1,25,3),arMat('sunstone',2,30,2),arMat('astral_core',1,40,2),arMat('boss_shard',2,40,2),
  arMat(TOTEM_DROP_POOL[Q_DAY()%TOTEM_DROP_POOL.length],1,60,1),arCons('cons_heal_x',20,3),arCons('cons_phoenix',30,2),arCons('cons_energy',15,2),
- {key:'gems',icon:'ui_gems',name:'20 gems',say:'A small purse of gems.',tok:45,day:2,have:()=>S.d,give(){S.d+=20}}
+ {key:'gems',icon:'ui_gems',name:'12 gems',say:'A small purse of gems.',tok:45,day:2,have:()=>S.d,give(){S.d+=12}}
 ]
 const AR_CHESTS=[{key:'silver',tok:40,day:3},{key:'star',tok:110,day:1}],AR_WHEEL=[12,18,24,32,40]
 let arGoods=null,arTab=0,arPage=0,arSel=null,arPip=false,arBusy=false
@@ -435,7 +435,7 @@ function arShop(tab=arTab){
  arTab=tab;page='arshop';keys={};look=1;holding=true;arDraw()
 }
 function arWares(){
- return arTab<3?arGear().map(c=>({key:c.id,icon:c.id,name:c.name,tok:c.arenaCost,gem:c.arenaGems,grade:c.tier,x:c.cid,own:ownsCatalogItem(c.cid),shut:!canEquipItem(item(c.cid)).ok})):AR_GOODS().map(g=>({...g,grade:2,left:arLeft(g.key,g.day)}))
+ return arTab<3?arGear().map(c=>({key:c.id,icon:c.id,name:c.name,tok:c.arenaCost,gem:c.arenaGems,grade:c.tier,x:c.cid,own:ownsCatalogItem(c.cid),shut:!canEquipItem(item(c.cid)).ok})):AR_GOODS().filter(g=>stoneOpen(g.key)).map(g=>({...g,grade:2,left:arLeft(g.key,g.day)}))
 }
 function arDraw(){
  arDay=Q_DAY()

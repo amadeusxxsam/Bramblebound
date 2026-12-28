@@ -16,16 +16,16 @@ const Q_TASKS={
  boss:{icon:'ui_bestiary',name:n=>n>1?`Defeat ${n} bosses`:'Defeat a boss',go:'mapOpen()'}
 }
 // xp: the more a task asks of you, the more it teaches. Quick errands give least, fighting and bosses most.
-const Q_DAILY=[['craft',1,{g:120,d:2,xp:60}],['spin',1,{g:100,d:2,xp:30}],['chest',1,{g:150,d:2,xp:40}],['star',1,{g:150,d:3,xp:120}],['skill',6,{g:120,d:2,xp:70}],['damage',1500,{g:140,d:2,xp:90}],['buy',1,{g:100,d:2,xp:30}]]
-const Q_WEEKLY=[['win',10,{g:550,d:5,xp:600}],['boss',2,{g:400,d:5,xp:500}],['craft',8,{g:350,cons_repair_kit:1,xp:350}],['spin',5,{g:300,cons_heal_s:3,xp:200}]]
-const Q_ALL={day:{d:8,cons_heal_s:2,xp:150},week:{d:25,a:4,xp:800}}
+const Q_DAILY=[['craft',1,{g:120,d:1,xp:60}],['spin',1,{g:100,d:1,xp:30}],['chest',1,{g:150,d:1,xp:40}],['star',1,{g:150,d:2,xp:120}],['skill',6,{g:120,d:1,xp:70}],['damage',1500,{g:140,d:1,xp:90}],['buy',1,{g:100,d:1,xp:30}]]
+const Q_WEEKLY=[['win',10,{g:550,d:3,xp:600}],['boss',2,{g:400,d:3,xp:500}],['craft',8,{g:350,cons_repair_kit:1,xp:350}],['spin',5,{g:300,cons_heal_s:3,xp:200}]]
+const Q_ALL={day:{d:5,cons_heal_s:2,xp:150},week:{d:15,a:4,xp:800}}
 // Long roads: a step at a time. n: how far you are. The first keys (m1, m2, m3) are the ones older saves already hold.
 const Q_ROADS=[
- {icon:'ui_map',name:'Explorer',say:n=>n>1?`Clear ${n} stages`:'Clear your first stage',n:()=>S.clears,go:'mapOpen()',steps:[[1,'m1',{g:300,d:5,xp:100}],[20,'m3',{g:1500,d:5,xp:800}],[50,'m5',{g:3000,d:15,xp:2000}],[104,'m6',{g:8000,d:50,xp:6000}]]},
- {icon:'ui_bag',name:'Collector',say:n=>`Own ${n} pieces of gear`,n:()=>S.bag.length,go:'inventory(1)',steps:[[10,'m2',{g:800,d:5,xp:300}],[25,'m7',{g:1500,d:10,xp:700}],[50,'m8',{g:3000,d:20,xp:1500}]]},
- {icon:'ui_awaken_star',name:'Star hunter',say:n=>`Earn ${n} stars on the map`,n:()=>Object.values(S.stars||{}).reduce((a,b)=>a+b,0),go:'mapOpen()',steps:[[15,'m9',{g:600,d:5,xp:500}],[60,'m10',{g:2000,d:15,xp:1500}],[150,'m11',{g:5000,d:30,xp:4000}],[300,'m12',{g:9000,d:60,xp:8000}]]},
- {icon:'ui_profile',name:'Veteran',say:n=>`Reach level ${n}`,n:()=>S.lv,go:'mapOpen()',steps:[[10,'m13',{g:500,d:5,xp:300}],[50,'m14',{g:1500,d:15,xp:2000}],[100,'m15',{g:3000,d:25,xp:4000}],[150,'m16',{g:6000,d:40,xp:6000}]]},
- {icon:'ui_forge',name:'Master smith',say:n=>`Craft or improve ${n} things`,n:()=>qState().a.craft||0,go:'upgradeBench()',steps:[[10,'m17',{g:500,whetstone:4,xp:300}],[50,'m18',{g:1500,sunstone:3,xp:1200}],[150,'m19',{g:4000,astral_core:2,xp:3500}]]}
+ {icon:'ui_map',name:'Explorer',say:n=>n>1?`Clear ${n} stages`:'Clear your first stage',n:()=>S.clears,go:'mapOpen()',steps:[[1,'m1',{g:300,d:3,xp:100}],[20,'m3',{g:1500,d:3,xp:800}],[50,'m5',{g:3000,d:9,xp:2000}],[104,'m6',{g:8000,d:30,xp:6000}]]},
+ {icon:'ui_bag',name:'Collector',say:n=>`Own ${n} pieces of gear`,n:()=>S.bag.length,go:'inventory(1)',steps:[[10,'m2',{g:800,d:3,xp:300}],[25,'m7',{g:1500,d:6,xp:700}],[50,'m8',{g:3000,d:12,xp:1500}]]},
+ {icon:'ui_awaken_star',name:'Star hunter',say:n=>`Earn ${n} stars on the map`,n:()=>Object.values(S.stars||{}).reduce((a,b)=>a+b,0),go:'mapOpen()',steps:[[15,'m9',{g:600,d:3,xp:500}],[60,'m10',{g:2000,d:9,xp:1500}],[150,'m11',{g:5000,d:18,xp:4000}],[300,'m12',{g:9000,d:36,xp:8000}]]},
+ {icon:'ui_profile',name:'Veteran',say:n=>`Reach level ${n}`,n:()=>S.lv,go:'mapOpen()',steps:[[10,'m13',{g:500,d:3,xp:300}],[50,'m14',{g:1500,d:9,xp:2000}],[100,'m15',{g:3000,d:15,xp:4000}],[150,'m16',{g:6000,d:24,xp:6000}]]},
+ {icon:'ui_forge',name:'Master smith',say:n=>`Craft or improve ${n} things`,n:()=>qState().a.craft||0,go:'upgradeBench()',steps:[[10,'m17',{g:500,whetstone:4,xp:300}],[50,'m18',{g:1500,ward_scroll:3,xp:1200}],[150,'m19',{g:4000,astral_core:2,xp:3500}]]}
 ]
 const qState=()=>S.qs??={d:{},w:{},a:{}}
 // A new day or week starts its counts afresh
@@ -38,7 +38,7 @@ function questDid(k,n=1){if(B?.training)return;missions();const q=qState();for(c
 // Today's four: the victories and three others that change every day
 function qToday(){
  const d=Q_DAY(),q=qState(),pool=Q_DAILY.map((t,i)=>[((d*7919+i*104729)>>>0)%997,t]).sort((a,b)=>a[0]-b[0]).slice(0,3).map(x=>x[1])
- return [['win',2,{g:120,d:5,xp:100}],...pool].map(([k,goal,give],i)=>qMake(k,goal,give,'d'+d+(i?':'+k:''),i?q.d[k]:S.daily))
+ return [['win',2,{g:120,d:3,xp:100}],...pool].map(([k,goal,give],i)=>qMake(k,goal,give,'d'+d+(i?':'+k:''),i?q.d[k]:S.daily))
 }
 const qWeek=()=>Q_WEEKLY.map(([k,goal,give],i)=>qMake(k,goal,give,'w'+Q_WEEK()+(i?':'+k:''),i?qState().w[k]:S.weekly))
 const qMake=(k,goal,give,key,n)=>({key,icon:Q_TASKS[k].icon,name:Q_TASKS[k].name(goal),go:Q_TASKS[k].go,goal,give,n:Math.min(goal,Math.floor(n||0)),done:!!S.claims[key]})

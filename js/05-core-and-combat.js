@@ -63,13 +63,18 @@ function help(back='settings()'){modal('Field guide',`<div class=stack>${'Drag t
 function need(){return Math.round(160+55*(S.lv-1)+12*Math.pow(S.lv-1,1.35))}
 // What a stage on the map teaches. The first win pays far more, most of all on elite and boss stages. A replay stays below
 // a third of a level: each new level gives 3 energy back, so richer replays would never run out of energy.
+// Which stone a stretch of the road gives: Sunstones begin in the third biome, Astral Cores in the fourth. Away from the map your own progress decides.
+const STONE_FROM={sunstone:26,astral_core:39}
+const stoneOpen=(id,s=S.clears)=>s>=(STONE_FROM[id]||0)
+const stoneAt=(s=S.clears)=>stoneOpen('astral_core',s)?'astral_core':stoneOpen('sunstone',s)?'sunstone':'whetstone'
+const LEVEL_GEMS=2
 const stageFirst=s=>!((S.fateClaimed&&S.fateClaimed[s])||(S.stars&&S.stars[s]>0))
 const stageXp=(s,first=stageFirst(s))=>Math.round((60+s*7.5)*(first?1.8*(s%13===12?1.6:[5,9].includes(s%13)?1.3:1):1.25))
 // Experience from battles and quests: levels up as often as it can
 function gainXp(n){
  const was=S.lv
  S.xp+=n
- while(S.xp>=need()&&S.lv<LEVEL_CAP){S.xp-=need();S.lv++;S.sp+=2;S.d+=3;}
+ while(S.xp>=need()&&S.lv<LEVEL_CAP){S.xp-=need();S.lv++;S.sp+=2;S.d+=LEVEL_GEMS}
  if(S.lv>=LEVEL_CAP)S.xp=0
  if(S.lv>was){energyAdd(EN_LEVELUP*(S.lv-was));showLevelUp(was,S.lv)}
 }
@@ -86,15 +91,19 @@ function showLevelUp(from,to){
   <div class="lu-crest"><span><small>Level</small><h2>${to}</h2></span></div>
   <div class="lu-ribbon">Level up!</div>
   <p class="lu-from"><s>Level ${from}</s><u>➜</u><strong>Level ${to}</strong></p>
-  <ul>${reward('ui_sp_star','✦',gained*2,'Skill points')}${reward('ui_gems','◆',gained*3,'Gems')}${reward('ui_energy','●',Math.min(EN_MAX,EN_LEVELUP*gained),'Energy')}</ul>
+  <ul>${reward('ui_sp_star','✦',gained*2,'Skill points')}${reward('ui_gems','◆',gained*LEVEL_GEMS,'Gems')}${reward('ui_energy','●',Math.min(EN_MAX,EN_LEVELUP*gained),'Energy')}</ul>
   ${unlock?'<p class="lu-new">✦ New class and battle slot unlocked in Profile ✦</p>':''}
   <button onclick="this.closest('#levelUp').remove()">Continue</button></div>`
  if(typeof chime==='function')chime('loot')
 }
 const colors=typeof TIER_COLORS!=='undefined'?TIER_COLORS:['#c6c3c1','#5fb8ff','#d17aff','#ff9d3b','#ffd653']
 function item(i){return resolveItemRecord(i)}
+// Without a weapon every class still throws what suits it: a leaf dart, a spark, a stone, a seed, a bomb, a dark flame. Weak, but never somebody else's arrow.
+const BARE=[['boomerang',0],['wand',9],['sling',1],['seedrod',10],['grenade',4],['hexstaff',3]]
+const BARE_TAIL=['#b4ff36','#7fd4ff','#e0cfa4','#a6ff8a','#ff882f','#b266ff']
+const bareHands=job=>{const b=BARE[job]||BARE[0];return {slot:0,power:9,rar:0,u:0,t:0,gem:0,ref:0,subType:b[0],k:b[1],bare:true}}
 function appearance(eq=S.eq,job=S.job||0){
- let w=eq[0]>=0?item(eq[0]):null,fw=w||item(0)
+ let w=eq[0]>=0?item(eq[0]):null,fw=w||bareHands(job)
  return {gear:eq.map((id,idx)=>idx===0||id<0?0:(item(id)?.t??0)+1),kind:fw.k,rank:w?w.u:0,rar:w?w.rar:0,tier:w?w.t:0,job,wepId:w?w.id:null,offId:eq[1]>=0?(item(eq[1])?.id||null):null,offRank:eq[1]>=0?(item(eq[1])?.u||0):0,offRar:eq[1]>=0?(item(eq[1])?.rar||0):0,backId:eq[7]>=0?(item(eq[7])?.id||null):null,backRank:eq[7]>=0?(item(eq[7])?.u||0):0,backRar:eq[7]>=0?(item(eq[7])?.rar||0):0,maskId:eq[3]>=0?(item(eq[3])?.id||null):null,maskRank:eq[3]>=0?(item(eq[3])?.u||0):0,maskRar:eq[3]>=0?(item(eq[3])?.rar||0):0,helmId:eq[2]>=0?(item(eq[2])?.id||null):null,helmRank:eq[2]>=0?(item(eq[2])?.u||0):0,helmRar:eq[2]>=0?(item(eq[2])?.rar||0):0,bodyId:eq[4]>=0?(item(eq[4])?.id||null):null,bodyRank:eq[4]>=0?(item(eq[4])?.u||0):0,bodyRar:eq[4]>=0?(item(eq[4])?.rar||0):0,glovesId:eq[5]>=0?(item(eq[5])?.id||null):null,glovesRank:eq[5]>=0?(item(eq[5])?.u||0):0,glovesRar:eq[5]>=0?(item(eq[5])?.rar||0):0,bootsId:eq[6]>=0?(item(eq[6])?.id||null):null,bootsRank:eq[6]>=0?(item(eq[6])?.u||0):0,bootsRar:eq[6]>=0?(item(eq[6])?.rar||0):0}
 }
 // Weapon-type critical identity: [baseCritDmg%, bonusCritChance%]
@@ -197,7 +206,7 @@ function mitigateDef(raw,defEff,pierce=false){
 }
 function stats(eq=S.eq,who=S){
  const has=n=>who===S?hasClass(n):who.classes.includes(n)
- const w=item(eq[0])||item(0),p=eq.slice(1).filter(i=>i>=0).map(item).filter(Boolean)
+ const w=item(eq[0])||bareHands(who.job||0),p=eq.slice(1).filter(i=>i>=0).map(item).filter(Boolean)
  const sb=computeSetBonuses(eq).total
  const l=Math.max(0,who.lv-1),g=CLASS_GROWTH[who.job]||CLASS_GROWTH[0]
  const wb=itemBonuses(w)
@@ -418,6 +427,7 @@ function start(m,s,rule=0){starWheelGone();duoOff();G.querySelector('.path-badge
  if(m===5)B.units.push(unit(1,safeSpawnX(Math.round(arenaW*0.20),140,Math.round(arenaW*0.44)),0,false))
  // Biomes 2 to 4 name their pairs in their stage tables, so every two-foe row brings both of them
  const pair=!m&&s>=13&&s<52?((s<26?BIOME2_STAGES[s-13]:s<39?BIOME3_STAGES[s-26]:BIOME4_STAGES[s-39])||[]).length>1:!m&&(s%13===5||s%13===9||(world===0&&(subIdx===7||subIdx===10||subIdx===11)))
+ B.pair=pair
  if(m===2||pair)B.units.push(unit(1,safeSpawnX(Math.round(arenaW*0.58),Math.round(arenaW*0.40),Math.round(arenaW*0.76)),1,true))
  if(m===2)B.units.push(unit(2,safeSpawnX(Math.round(arenaW*0.32),Math.round(arenaW*0.22),Math.round(arenaW*0.52)),2,true))
  let k=B.units.length
@@ -495,7 +505,7 @@ function closest(u){return enemies(u).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x
 function costSkill(i){let sk=skillById(i);if(sk)return sk.stamina;if(move7(i)>=0)return moves7[move7(i)][3];return i<0?0:20}
 function controls(){
  let u=actor(),can=human(u)&&B.state==='ready',label=runOn()?runLabel():duelOn()?duelLabel():B.training?'Training':mode===7?'Storm trail':mode?'Arena':worlds()[world]+' · '+(stage+1)
- B.lastRead=null;B.orderCache=null;ui.innerHTML=hudMarkup(can,label)+(B.training?trainBoard():'')+bigBadge()+streakBadge();faces();orderBar()
+ B.lastRead=null;B.orderCache=null;ui.innerHTML=hudMarkup(can,label)+(B.training?trainBoard():'')+bigBadge()+arrowBadge()+streakBadge();faces();orderBar()
  if(can){
   for(let [id,k] of [['left','a'],['right','d']]){
    let e=$(id);if(!e)continue;e.onpointerdown=ev=>{e.setPointerCapture(ev.pointerId);keys[k]=1};e.onlostpointercapture=()=>keys[k]=0
@@ -711,9 +721,9 @@ function launch(){
  if(!u.npc&&rawId>=0&&u.scales){u.sapBoost=(u.sapBoost||0)+.15;u.scales=false;label(u,'Balanced!','#ffd766')} // Arbiter's Star Staff
  const _spCost=costSkill(rawId);u.sp=Math.max(0,u.sp-_spCost);u.spSpentTurn=(u.spSpentTurn||0)+_spCost;u._ult=!!(skObj&&skObj.rage>0)||i===-2;u._cast={got:0};if(skObj&&skObj.rage>0)u.rage=0;if(rawId>=0)u.cd[rawId]=(skObj?skObj.cd:2)+1;if(my&&rawId>=0)questDid('skill')
  if(!u.npc&&rawId>=0&&!u.firstSkill&&_spCost>0){u.firstSkill=true;if(equipPassives(kitOf(u).eq).actives.has('free_first')){u.sp=Math.min(u.sta,u.sp+_spCost);label(u,'+'+_spCost+' SP','#6ce4ff')}}
- if(!u.npc&&skObj&&!skObj.rage&&equipPassives(kitOf(u).eq).actives.has('rage_cast')){u.rage=Math.min(100,u.rage+8);label(u,'+8 Rage','#ff9d3b')}
- // Class gifts: every Mage skill and the Healer's two healing skills (Mend, Bloom) give 8 Rage. This stands before the skills, most of them return early.
- if(!u.npc&&skObj&&!skObj.rage&&(skObj.job===1||rawId===36||rawId===40))u.rage=Math.min(100,u.rage+8)
+ if(!u.npc&&skObj&&!skObj.rage&&equipPassives(kitOf(u).eq).actives.has('rage_cast')){u.rage=Math.min(100,u.rage+RAGE.gift);label(u,`+${RAGE.gift} Rage`,'#ff9d3b')}
+ // Class gifts: every Mage skill and the Healer's two healing skills (Mend, Bloom) give a little Rage. This stands before the skills, most of them return early.
+ if(!u.npc&&skObj&&!skObj.rage&&(skObj.job===1||rawId===36||rawId===40))u.rage=Math.min(100,u.rage+RAGE.gift)
  if(!u.npc&&rawId>=0&&executeDrop2Skill(u,rawId,r))return
  if(move7(i)>=0){begin7(u,move7(i),r);return}
  cast8(u,i,rawId)
@@ -768,7 +778,8 @@ function launch(){
   x,y,startX:x,vx:cos(a)*u.dir*v*(rawId===3||rawId===54||rawId===11?1.26:rawId===12?.94:1),vy:-sin(a)*v*(rawId===54?.82:rawId===12?.94:1),
   power:effAtk*mult*(1+.13*(r-1))*(rageShot?RAGE_SHOT:1),
   rad:ult?112:[12,20,23].includes(i)||rawId===48||rawId===52?124:k===1?96:64,
-  k,i,rawId,rank:r,age:-j*(rawId===54?.065:.095),trail:[],
+  k,i,rawId,rank:r,age:-j*(rawId===54?.065:.095),trail:[],steers:rawId===49,
+  bare:!u.npc&&rawId<0&&!(kitOf(u).eq[0]>=0)?kitOf(u).job||0:null,
   arrow:_shotArrow,rageShot,sureCrit,
   ignoreWind:rawId===3||rawId===54||(rawId===49&&r>=2),
   pierceShield:rawId===3,
@@ -814,7 +825,7 @@ function damage(v,d,attacker,opts=null){
  let wasAlive=v.hp>0,isCrit=!!(opts&&opts.crit)
  if(!v.npc&&d>=v.hp&&v.hp>1&&!v.lastStand&&equipPassives(kitOf(v).eq).actives.has('last_stand')){v.lastStand=true;d=v.hp-1;label(v,'Not yet!','#ff9a3a',true)} // Phoenix Seed Rod
  const hpWas=v.hp
- v.hp=Math.max(0,v.hp-d);if(B.big)bigWound(v,d+soak);if(v.npc&&actor()===B.units[0])B.farHit=Math.max(B.farHit||0,Math.abs(v.x-B.units[0].x));v.hit=1;v.hitPose=isCrit?0.78:0.68;v.hitFlash=isCrit?0.13:0.095;v.rage=Math.min(100,v.rage+(!v.npc&&kitHas(v,2)?28:14))
+ v.hp=Math.max(0,v.hp-d);if(B.big)bigWound(v,d+soak);if(v.npc&&actor()===B.units[0])B.farHit=Math.max(B.farHit||0,Math.abs(v.x-B.units[0].x));v.hit=1;v.hitPose=isCrit?0.78:0.68;v.hitFlash=isCrit?0.13:0.095;v.rage=Math.min(100,v.rage+(v.npc?14:kitHas(v,2)?RAGE.hurt*2:RAGE.hurt))
  if(isCrit){
   label(v,'✦ −'+d,'#ffe46b',true)
   triggerHitstop(52)
@@ -871,11 +882,13 @@ function distToUnitBody(v,px,py){
  let [cx,cy]=typeof unitCenter==='function'?unitCenter(v):[v.x,v.y-(v.size||0.4)*116]
  return Math.hypot(cx-px,cy-py)
 }
+// Every way a hero earns Rage. A full bar takes about seven turns of hitting and being hit.
+const RAGE={hit:14,hitRanger:18,miss:5,skill:6,skillRanger:8,skillMiss:2,hurt:8,gift:5,kill:7,crater:3}
 // Rage for a shot: a normal shot fills the bar as always, a skill gives a little once per cast (not for every arrow of it), an ultimate nothing
 function shotRage(u,p,hit){
  if(u._ult||p.i===-2)return 0
- if(u.npc||!(p.rawId>=0))return hit?!u.npc&&kitHas(u,0)?30:24:11
- const c=u._cast??={got:0},add=Math.max(0,(hit?kitHas(u,0)?13:10:4)-c.got);c.got+=add;return add
+ if(u.npc||!(p.rawId>=0))return u.npc?hit?24:11:hit?kitHas(u,0)?RAGE.hitRanger:RAGE.hit:RAGE.miss
+ const c=u._cast??={got:0},add=Math.max(0,(hit?kitHas(u,0)?RAGE.skillRanger:RAGE.skill:RAGE.skillMiss)-c.got);c.got+=add;return add
 }
 function blast(p){
  let u=actor(),{x,y,i,k,rad}=p
@@ -971,7 +984,7 @@ function blast(p){
  if(crit&&_wAct&&(_wAct.has('sp_on_crit')||_wAct.has('astral_quiver')||_wAct.has('ricochet_crit'))){u.sp=Math.min(u.sta,(u.sp||0)+12)}
  if(_wAct&&(_wAct.has('shield_hit')||_wAct.has('quake_shield')||_wAct.has('astral_quake'))){u.shield=(u.shield||0)+(_wAct.has('astral_quake')?30:_wAct.has('quake_shield')?22:14)}
  if(gear){
-  if(gw('rage_surge'))u.rage=Math.min(100,u.rage+10)
+  if(gw('rage_surge'))u.rage=Math.min(100,u.rage+6)
   if(gw('far_sp')&&Math.abs(v.x-(p.startX??u.x))>450)u.sp=Math.min(u.sta,u.sp+6)
   if(gw('shield_pct'))u.shield=(u.shield||0)+Math.round(u.max*.06)
   if(gw('rage_steal')&&v.rage>0){const r=Math.min(8,v.rage);v.rage-=r;u.rage=Math.min(100,u.rage+r/2)}
@@ -1089,7 +1102,7 @@ function blast(p){
   let w=(p.rawId===48||p.rawId===52||i===12?108:k===4?88:72)*(1+hi*.10+bp*.12)
   let depth=(p.rawId===48||p.rawId===52?38:k===4?32:26)*(1+hi*.10+bp*.12)
   deformTerrain(x,w*(deepDig?1.2:1),depth*(deepDig?1.4:1),p.rawId===52||i===-2||deepDig&&!gw('wide_splash')?'burn':'char')
-  if(!u.npc&&kitHas(u,4)&&!(p.rawId>=0))u.rage=Math.min(100,u.rage+5) // Bombardiers love a good crater
+  if(!u.npc&&kitHas(u,4)&&!(p.rawId>=0))u.rage=Math.min(100,u.rage+RAGE.crater) // Bombardiers love a good crater
  }else if(magicScar){
   if(typeof addTerrainScar==='function')addTerrainScar(x,Math.max(58,rad*0.92),magicScar,0.92,5)
  }else if(!B.immovable){
@@ -1111,6 +1124,19 @@ function checkEnd(){
  let win=live.length&&live[0].team===0
 
  end(win);return true
+}
+// From the second biome on, a flying foe may swerve out of the way of a missile that steers itself. The missile loses it and flies on.
+function flyerDodge(u,p){
+ for(const v of enemies(u)){
+  if(!v.npc||v.type<22||!ENEMY_3STATE[v.type]?.flying||p.sawFlyer===v||v.snared>0)continue
+  const [cx,cy]=unitCenter(v);if(Math.hypot(cx-p.x,cy-p.y)>210)continue
+  p.sawFlyer=v;if(rand()>=.45)continue
+  p.homing=0;p.dodged=v;const d=p.vx>0?-1:1
+  v._flyTargetX=clamp(v.x+d*(110+rand()*50),150,worldW()-150);v._flyTargetAlt=clamp((v.flyAlt||0)+70,0,130)
+  label(v,'Dodged!','#a8f0ff',true);chime('tick')
+  for(let k=0;k<7;k++)spawnSmoke(cx+(rand()-.5)*50,cy+(rand()-.5)*40,-d*(40+rand()*60),(rand()-.5)*40,12+rand()*6,'rgba(214,240,255,0.42)',.45,1.8)
+  return
+ }
 }
 // Ground height between two columns, and averaged over r px to each side: small bumps never shake whoever walks over them
 const groundLerp=x=>{x=clamp(x,0,worldW()-1);let i=Math.floor(x),f=x-i;return floorAt(i)*(1-f)+floorAt(i+1)*f}
@@ -1259,8 +1285,9 @@ function step(dt){ if(B.hitstop>0){fxTicks=0;B.hitstop=Math.max(0,B.hitstop-dt);
  else if(p.homing===1&&p.age>.08){let f=enemies(u).sort((a,b)=>distToUnitBody(a,p.x,p.y)-distToUnitBody(b,p.x,p.y))[0];if(f){let [fcx,fcy]=typeof unitCenter==='function'?unitCenter(f):[f.x,f.y-f.size*125];let tx=fcx-p.x,ty=fcy-p.y,d=Math.hypot(tx,ty)||1,curSpd=Math.hypot(p.vx,p.vy)||1,dot=(p.vx*tx+p.vy*ty)/(curSpd*d);if(dot>0.20){let steer=2.4;p.vx+=(tx/d*curSpd-p.vx)*h*steer;p.vy+=(ty/d*curSpd-p.vy)*h*steer}}}
  if(p.b1Split&&!p.split&&p.vy>-105&&p.age>.15){p.split=true;burst(p.x,p.y,p.b4?p.tail:'#ffc85c',14);for(let c=0;c<3;c++){B.shots.push({...p,b1Split:false,split:true,vx:p.vx+(c-1)*105,vy:p.vy-42,power:p.power*.58,rad:72,b1Scale:46,trail:[]})}p.dead=true;break}
  if(p.clusterSplit&&!p.split&&p.vy>-135&&p.age>.13){p.split=true;if(typeof onClusterSplitDrop2==='function')onClusterSplitDrop2(p);let cnt=Math.min(5,3+Math.floor((p.rank||1)/2));for(let c=0;c<cnt;c++){B.shots.push({...p,clusterSplit:false,split:true,vx:p.vx+(c-(cnt-1)/2)*125,vy:p.vy-55,power:p.power*(cnt>4?.39:cnt>3?.43:.48),rad:84,trail:[]})};p.dead=true;break}
+ if(p.homing)flyerDodge(u,p)
  p.x+=p.vx*h;p.y+=p.vy*h
- let hitObj=enemies(u).find(v=>checkUnitHit(v,p.x,p.y))||null;let contact=!!hitObj
+ let hitObj=enemies(u).find(v=>v!==p.dodged&&checkUnitHit(v,p.x,p.y))||null;let contact=!!hitObj
  if(contact||p.y>=floorAt(p.x)||p.x<0||p.x>worldW()||p.age>6){
  if(!contact&&p.dewSkip&&!p.bounced&&p.y>=floorAt(p.x)&&p.x>12&&p.x<worldW()-12){p.bounced=true;p.vy=-Math.max(210,Math.abs(p.vy)*0.68);p.vx*=0.88;p.y=floorAt(p.x)-8;burst(p.x,p.y,'#7ceeff',14);B.fx.push({ring:56,life:0.32,max:0.32,x:p.x,y:p.y,col:'#7ceeff',vx:0,vy:0});label({x:p.x,y:p.y,size:0.35},'💧 Skip!','#7ceeff');continue}
  if(!contact&&!u.npc&&!p.cardBounce&&p.y>=floorAt(p.x)&&p.x>12&&p.x<worldW()-12&&pathCard('bounce')){p.cardBounce=true;p.vy=-Math.max(230,Math.abs(p.vy)*.66);p.vx*=.9;p.y=floorAt(p.x)-8;spawnSparks(p.x,p.y,'#ffc04a',12,220);chime('tick');continue}
@@ -1321,8 +1348,7 @@ function end(win){
     if(q>0){addMat(pid,q);B.victoryMats[pid]=(B.victoryMats[pid]||0)+q}
    }
    // 3. Upgrade stone catalyst drop (scales with stage/boss)
-   const stoneId=hadBoss&&stage>=25?'astral_core':(hadBoss||stage>=10)?'sunstone':'whetstone'
-   const stoneQty=hadBoss?2:1
+   const stoneId=stoneAt(mode?Math.min(stage,S.clears):stage),stoneQty=(hadBoss?2:1)*(stoneId==='whetstone'&&stage>=13?2:1)
    addMat(stoneId,stoneQty);B.victoryMats[stoneId]=(B.victoryMats[stoneId]||0)+stoneQty
    if(frag>0){addMat('boss_shard',frag);B.victoryMats.boss_shard=(B.victoryMats.boss_shard||0)+frag}
    // 4. Elite/Boss bonus drops (Forge Totems, Ward Scrolls, Belt Clasps) + Arrow bundles
@@ -1339,7 +1365,7 @@ function end(win){
    }
    // 5. Blueprints: always from bosses, often from elite stages, sometimes from other wins
    if(rand()<(hadBoss?1:_elite?.6:.2)){B.victoryBp=rollBlueprintDrop(Math.min(4,1+Math.floor(stage/25)));if(B.victoryBp)unlockBlueprint(B.victoryBp,true)}
-   if(mode===7&&!S.paths[world]){B.gems=12;S.paths[world]=1;S.d+=12;toast('Storm trail · +12 gems')}
+   if(mode===7&&!S.paths[world]){B.gems=8;S.paths[world]=1;S.d+=8;toast('Storm trail · +8 gems')}
    S.daily++;S.weekly++;questDid('win');if(hadBoss)questDid('boss')
    if(!mode){B.goalsWon=goalsEarn(stage);stars=goalCount(B.goalsWon.all);if(B.goalsWon.now===7)questDid('star');if(fresh)S.clears++;B.riskWon=forkEnd(stage,first);starPrizes(stage,stars)}
   }
@@ -1647,7 +1673,8 @@ function terrain(){
  const _soilRim=['rgba(54,42,24,','rgba(26,54,44,','rgba(116,74,30,','rgba(48,54,68,','rgba(154,206,240,','rgba(92,158,162,','rgba(64,26,20,','rgba(58,36,84,'][bIdx]||'rgba(54,42,24,'
  const _pebbleRgb=['rgba(156,126,84,','rgba(88,136,112,','rgba(218,162,92,','rgba(132,142,164,','rgba(186,216,236,','rgba(182,196,178,','rgba(136,68,54,','rgba(148,118,186,'][bIdx]||'rgba(156,126,84,'
 
- if(bArt){
+ if(bArt&&bIdx>=8)arenaGround(c,bArt,lo,hi,lh)
+ else if(bArt){
   let aw=bArt.naturalWidth,ah=bArt.naturalHeight
   let shift=(sub*197)%aw,flip=(sub%2===1)
 
@@ -1781,7 +1808,7 @@ function terrain(){
 
  // Organic exposed crater rim earth tufts where surface cap peeled away
  c.save();c.beginPath();c.rect(lo,0,hi-lo,lh);c.clip()
- for(let x=Math.max(0,lo-16);x<Math.min(_tw,hi+16);x+=8){
+ if(bIdx<8)for(let x=Math.max(0,lo-16);x<Math.min(_tw,hi+16);x+=8){
   let cut=B.h0?Math.max(0,B.h[x]-B.h0[x]):0
   let qPeel=qWear>=2?Math.max(0,(qWear-1)*24+Math.sin(x*0.022)*10):0
   let exp=clamp((cut*1.15+qPeel)/48,0,1)
@@ -1830,6 +1857,7 @@ function terrain(){
    let al=clamp((sc.turns/Math.max(1,sc.maxTurns))*sc.strength,0.12,1)
    let x0=Math.max(0,lo-4,Math.floor(sc.x-r)),x1=Math.min(_tw-1,hi+4,Math.ceil(sc.x+r))
    if(x1-x0<6)continue
+   if(bIdx>=8){arenaScar(c,sc,r,pal,al);continue}
    // Build ONE smooth continuous contour ribbon along B.h[x] (zero vertical stripes!)
    let minY=1920,maxY=0
    let topPts=[],botPts=[]
@@ -1930,13 +1958,14 @@ let u=actor(),t=time;ctx.save()
  let _phase=a._dbgPhase||((a.type===4&&a.hp<=a.max*0.55)?1:(a.phase||1))
  let _altAtk=a._dbgPose==='attack2'||(!a._dbgPose&&a._castSlot==='attack2')
  if(a.kit?.mirror&&S.fx){light(0,-70,132,'#bfe6ff50');ctx.filter='saturate(.4) brightness(1.2)'} // the replica: you, seen in silver
- ant(ctx,0,0,a.size*UNIT_SCALE,t+a.i,{...a.gear,...(_hero?heroPose(a,slopeAng):null),side:true,windup:a.type===22?0:pose6(a),dir:a.dir,ang:a.angle,hit:a.hit||a.vibe>0?1:0,hitPose:a.hitPose||0,kick:a.kick,move:(a._moveSmooth!=null?a._moveSmooth:a.moving),walkPhase:(a._walkPhase||0),attacking:isAtkPose,bossAnimT:a._castMirror&&a._bossAnimT>a._castMirror?Math.max(.001,2*a._castMirror-a._bossAnimT):a._bossAnimT||0,bossAnimDur:a._bossAnimDur,phase:_phase,altAttack:_altAtk,dbgPose:a._dbgPose||'',flyAlt:a.flyAlt||0,flyVx:a._flyVx||0,flyRot:a._flyRot!=null?a._flyRot:null,inFlightAct:!!(B.b1Act&&B.b1Act.u===a),curled:!!a._curled,curlSpin:a._curlSpin||0,jumpY:a._jumpY||0,spin:a._spin||0,sink:a._sink||0,shrink:a._shrink,walking:!!a._walking,animKey:a,crouch:act2&&act2.phase==='crouch'?Math.min(1,act2.t/.24):(a._crouch||0),flyTilt:!!(a._flyTilt||(a===u&&a.npc&&B.aiIntent&&B.state==='ready'&&B.aiIntent.t>0.18))})
+ const _opt={...a.gear,...(_hero?heroPose(a,slopeAng):null),side:true,windup:a.type===22?0:pose6(a),dir:a.dir,ang:a.angle,hit:a.hit||a.vibe>0?1:0,hitPose:a.hitPose||0,kick:a.kick,move:(a._moveSmooth!=null?a._moveSmooth:a.moving),walkPhase:(a._walkPhase||0),attacking:isAtkPose,bossAnimT:a._castMirror&&a._bossAnimT>a._castMirror?Math.max(.001,2*a._castMirror-a._bossAnimT):a._bossAnimT||0,bossAnimDur:a._bossAnimDur,phase:_phase,altAttack:_altAtk,dbgPose:a._dbgPose||'',flyAlt:a.flyAlt||0,flyVx:a._flyVx||0,flyRot:a._flyRot!=null?a._flyRot:null,inFlightAct:!!(B.b1Act&&B.b1Act.u===a),curled:!!a._curled,curlSpin:a._curlSpin||0,jumpY:a._jumpY||0,spin:a._spin||0,sink:a._sink||0,shrink:a._shrink,walking:!!a._walking,animKey:a,crouch:act2&&act2.phase==='crouch'?Math.min(1,act2.t/.24):(a._crouch||0),flyTilt:!!(a._flyTilt||(a===u&&a.npc&&B.aiIntent&&B.state==='ready'&&B.aiIntent.t>0.18))};if(_e3)a._draw={at:time,size:a.size*UNIT_SCALE,t:t+a.i,rot:Math.abs(slopeAng)>.015?slopeAng:0,opt:_opt};ant(ctx,0,0,a.size*UNIT_SCALE,t+a.i,_opt)
  ctx.restore()
  if((a.hitFlash||0)>0){let [fcx,fcy]=unitCenter(a),fa=clamp(a.hitFlash*7.5,0,0.68);ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=fa;light(fcx+vx,fcy+vy,a.size*230*heroGrow(a),'#fff8e6dd');ctx.restore()}
  if(a.type===2)y-=22;if(a.type===3)y+=21;if(!B.isNight&&a.type!==34&&a.type!==22&&a.type!==46&&!(a.dewBubble>0||a.thornGuard>0||a.ironCurl>0||a._curled)&&(a.shield||a.mirror||a.stoneDR>0||a.boneWard>0)){if(typeof drawUnitShieldDrop2==='function')drawUnitShieldDrop2(a,t);else{ctx.strokeStyle='#89e4ff';ctx.lineWidth=3;fxRing(a.x,a.y-76,88)}}
  
  // a very tall creature's name and skill tag stay below the top panels
  if(a.type===22){const m=ctx.getTransform();y=Math.max(y,(192-m.f)/(m.d||1))}
+ if(a.shield>0)y-=36;shieldBar(a,x,y+47)
  textAt(a.name,x,y+18,17,a.npc||a.kit?'#ffba93':'#c3ffff')
  rect(x-54,y+24,108,16,'#130d18');rect(x-52,y+26,104*a.hp/a.max,12,a.team===0?'#52b648':'#db403c')
  textAt(a.hp+' / '+a.max,x,y+38,14);rect(x-50,y+42,100*a.rage/100,4,'#ffc631')
@@ -1965,7 +1994,7 @@ let u=actor(),t=time;ctx.save()
    ctx.restore()
   }
  }
- drawDrop2(u);if(typeof drawBiome1Overlay==='function')drawBiome1Overlay(t);if(typeof drawBiome2Overlay==='function')drawBiome2Overlay(t);if(typeof drawBiome3Overlay==='function')drawBiome3Overlay(t);if(typeof drawBiome4Overlay==='function')drawBiome4Overlay(t);if(B.isNight&&typeof drawNightLighting==='function')drawNightLighting(t);if(typeof drawBiome2Glow==='function')drawBiome2Glow(t);if(typeof drawBiome3Glow==='function')drawBiome3Glow(t);if(B.big)bigDraw(t);drawMagic7(u);if(typeof drawDrop2Overlay==='function')drawDrop2Overlay(u)
+ drawDrop2(u);if(typeof drawBiome1Overlay==='function')drawBiome1Overlay(t);if(typeof drawBiome2Overlay==='function')drawBiome2Overlay(t);if(typeof drawBiome3Overlay==='function')drawBiome3Overlay(t);if(typeof drawBiome4Overlay==='function')drawBiome4Overlay(t);if(B.isNight&&typeof drawNightLighting==='function')drawNightLighting(t);drawGroundFire(t);windField(t);if(typeof drawBiome2Glow==='function')drawBiome2Glow(t);if(typeof drawBiome3Glow==='function')drawBiome3Glow(t);if(B.big)bigDraw(t);drawMagic7(u);if(typeof drawDrop2Overlay==='function')drawDrop2Overlay(u)
  if(B.state==='ready'&&human(u)&&(B.chosen===-1||B.chosen===-2||skillById(B.chosen)?.kind==='shot')){
  targeting(u);let [x,y]=origin(u),a=u.angle*Math.PI/180,v=speed(u)
  let r49=B.chosen===49?(S.skills[49]||1):0,noWind=(B.chosen===49&&r49>=2)||B.chosen===54,grav=B.chosen===11||B.chosen===15?180:(B.chosen===49&&r49>=3?55:B.chosen===49&&r49===2?260:520),wVal=noWind?0:B.wind
@@ -2006,7 +2035,7 @@ let u=actor(),t=time;ctx.save()
  }
  for(let p of B.shots)if(p.age>=0&&B.state==='flight'){
  let c=['#b4ff36','#6efaff','#ff6745','#dc84ff','#ff882f','#f7d34a','#59ff68','#a8eeff','#ffcd4b','#c16dff','#81ff93','#fc658a'][p.k]
- if(p.b1Proj){c=p.tail||SHOT_HUE[p.b1Proj]||c}else if(p.rawId===1)c='#ffd65c';else if(p.rawId===3)c='#5cd6ff';else if(p.rawId===4)c='#5eff8a';else if(p.rawId===31)c='#d8b07a';else if(p.rawId===42)c='#7cff36';else if(p.rawId===43)c='#ff4268';else if(p.rawId===11)c='#5effb8';else if(p.rawId===12)c='#ff8a2b';else if(p.rawId===15)c='#b266ff';else if(p.rawId===48)c='#b84418';else if(p.rawId===52)c='#ff5a14';else if(p.rawId===54)c='#ffd366';else if(p.i>=20)c=['#ff962d','#78dbff','#83ff60'][(p.i-20)%3];else if(p.i>=0)c=['#b4ff45','#93ecff','#df92ff','#fff39e','#ee8935','#ff6b25','#fff56c','#72eeff','#fdbfff','#cc99ff','#68aaff','#b2e3ff','#fda147','#cff4ff','#b08fdf','#84ff83','#ff6868','#9be943','#f1fc9e','#ffeeab'][p.i]
+ if(p.bare!=null)c=BARE_TAIL[p.bare]||c;else if(p.b1Proj){c=p.tail||SHOT_HUE[p.b1Proj]||c}else if(p.rawId===1)c='#ffd65c';else if(p.rawId===3)c='#5cd6ff';else if(p.rawId===4)c='#5eff8a';else if(p.rawId===31)c='#d8b07a';else if(p.rawId===42)c='#7cff36';else if(p.rawId===43)c='#ff4268';else if(p.rawId===11)c='#5effb8';else if(p.rawId===12)c='#ff8a2b';else if(p.rawId===15)c='#b266ff';else if(p.rawId===48)c='#b84418';else if(p.rawId===52)c='#ff5a14';else if(p.rawId===54)c='#ffd366';else if(p.i>=20)c=['#ff962d','#78dbff','#83ff60'][(p.i-20)%3];else if(p.i>=0)c=['#b4ff45','#93ecff','#df92ff','#fff39e','#ee8935','#ff6b25','#fff56c','#72eeff','#fdbfff','#cc99ff','#68aaff','#b2e3ff','#fda147','#cff4ff','#b08fdf','#84ff83','#ff6868','#9be943','#f1fc9e','#ffeeab'][p.i]
  if(p.rageShot){light(p.x,p.y,78,'#ff5a2488');p.trail.forEach(([x,y],i)=>{ctx.globalAlpha=(i+1)/22;fxDot(x,y,4+i*.9,4+i*.9,'#ff5a24')});ctx.globalAlpha=1}
  if(!p.b2&&p.rawId!==49&&p.rawId!==52&&p.rawId!==60){p.trail.forEach(([x,y],i)=>{ctx.globalAlpha=(i+1)/20;fxDot(x,y,1.8+i*.5,1.8+i*.5,c)});ctx.globalAlpha=1}
  if(!(typeof drawProjectileVfx==='function'&&drawProjectileVfx(p))){const q=p.i===-2?22:13;light(p.x,p.y,q*3.4,c+'66');fxDot(p.x,p.y,q,q,c);fxGlint(p.x,p.y,q*1.7,c,t*5)}

@@ -92,7 +92,7 @@ function registerMaterial(def) {
 // --- 4. FORGE CATALYSTS & PROGRESSION ITEMS ---
 [
   { id:'whetstone',        name:'Whetstone',        cat:'catalyst', rar:0, glyph:'🪨', col:'#c6c3c1', source:'Battle drops, dismantling & Market', desc:'Required with Gold to enhance gear from +1 to +4.' },
-  { id:'sunstone',         name:'Sunstone',         cat:'catalyst', rar:2, glyph:'☀',  col:'#ff9d3b', source:'Mid/Elite battles, bosses & Market', desc:'Required with Gold to enhance gear from +5 to +8.' },
+  { id:'sunstone',         name:'Sunstone',         cat:'catalyst', rar:2, glyph:'☀',  col:'#ff9d3b', source:'Battles, wheels and merchants from the third biome on', desc:'Required with Gold to enhance gear from +5 to +8.' },
   { id:'astral_core',      name:'Astral Core',      cat:'catalyst', rar:4, glyph:'💠', col:'#ffd653', source:'High bosses, chests & Arena', desc:'Required with Gold to enhance gear from +9 to +12.' },
   { id:'ward_scroll',      name:'Ward Scroll',      cat:'catalyst', rar:2, glyph:'📜', col:'#8cf4ff', source:'Bosses, Arena & Market', desc:'Protects gear rank from dropping on a failed +5 to +12 enhance.' },
   { id:'gem_ruby',         name:'Cut Ruby',         cat:'catalyst', rar:2, glyph:'♦',  col:'#ff5a6e', source:'Unlocks later on the World Map', desc:'Socket gemstone: +ATK (unlocked via World Map milestone).' },
@@ -517,8 +517,8 @@ function craftTierAllowed(profId) {
 
 function enhanceStoneForRank(u) {
   if (u < 4) return { id: 'whetstone', qty: 1 + u, gold: 70 * (1 + u) };
-  if (u < 8) return { id: 'sunstone', qty: 1 + (u - 4), gold: 110 * (1 + u) };
-  return { id: 'astral_core', qty: 1 + (u - 8), gold: 180 * (1 + u) };
+  if (u < 8) return { id: 'sunstone', qty: 3 + (u - 4) * 2, gold: 150 * (1 + u) }; // 3, 5, 7, 9
+  return { id: 'astral_core', qty: 2 + (u - 8), gold: 240 * (1 + u) };
 }
 
 // ============================================================================

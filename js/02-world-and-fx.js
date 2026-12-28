@@ -1329,7 +1329,7 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
  let shieldLabel=mode?'Arena':`${worlds()[world]}<span class="v-stage-num">Stage ${stage+1}</span>`
  let nUp=S.lv-B.startLv
  let metrics=[['Turns',B.turns],['Hits',B.hits+' / '+B.fired],['Damage',B.dealt]]
- let lootList=[[money(0,34),g,'Gold'],[money(2,34),o,'Ore'],[art(23,34),0,'Potion'],[money(3,34),token,'Token'],[art(24,34),frag,'Shard'],[money(1,34),(B.gems||0)+3*nUp,'Gems']]
+ let lootList=[[money(0,34),g,'Gold'],[money(2,34),o,'Ore'],[art(23,34),0,'Potion'],[money(3,34),token,'Token'],[art(24,34),frag,'Shard'],[money(1,34),(B.gems||0)+LEVEL_GEMS*nUp,'Gems']]
  let matItems=win&&B.victoryMats?Object.entries(B.victoryMats).map(([mid,qty])=>{const m=MAT_BY_ID[mid];return `<div class="vs-loot-item" title="${m?.name||mid}"><span class="vsl-ico" style="color:${m?.col||'#ffe899'};font-size:20px">${(typeof hasAtlasIcon==='function'&&hasAtlasIcon(mid))?atlasIcon(mid,34):(m?.glyph||'◆')}</span><b>+${qty}</b></div>`}).join(''):''
   if(win&&B.victoryArrows){const aRec=ARROW_BY_ID[B.victoryArrows.id];const aIco=(typeof hasAtlasIcon==='function'&&hasAtlasIcon(B.victoryArrows.id))?atlasIcon(B.victoryArrows.id,34):(aRec?.glyph||'🏹');matItems+=`<div class="vs-loot-item" title="${aRec?.name||B.victoryArrows.id}"><span class="vsl-ico" style="color:${aRec?.col||'#ffe899'}">${aIco}</span><b>+${B.victoryArrows.qty}</b></div>`}
   if(win&&B.victoryBp){const nm=(ITEM_BY_ID[B.victoryBp]||ARROW_BY_ID[B.victoryBp]).name;matItems=`<div class="vs-loot-item" title="Blueprint: ${nm}"><span class="vsl-ico">${atlasIcon(blueprintIconId(B.victoryBp),34)}</span><b>New</b></div>`+matItems}
@@ -1352,11 +1352,11 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
   // Card 2: Gems or Upgrade Catalyst Pack
   let card2
   if(rand()<0.55){
-   const gemAmt=6+Math.floor(stage/10)*2+(hadBoss?4:0)
+   const gemAmt=4+Math.floor(stage/10)+(hadBoss?2:0)
    card2={type:1,amt:gemAmt,title:'+'+gemAmt+' Gems',tag:'GEMS',rarity:'gem',icon:badge(9,74)}
   }else{
-   const catId=stage>=25?'astral_core':stage>=10?'sunstone':'whetstone'
-   const catAmt=catId==='astral_core'?1:catId==='sunstone'?2:3
+   const catId=stoneAt(mode?Math.min(stage,S.clears):stage)
+   const catAmt=catId==='astral_core'?1:catId==='sunstone'?2:stage>=13?5:3
    const catRec=MAT_BY_ID[catId]
    card2={type:5,matId:catId,amt:catAmt,title:`+${catAmt} ${catRec?.name||catId}`,tag:'CATALYST',rarity:'ore',icon:matIco(catId,74)}
   }
@@ -1472,7 +1472,7 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
    </div>
    <div class="vs-findings">
     <div class="vs-xp-wrap${nUp>0?' has-lvlup':''}">
-     ${nUp>0?`<div class="vs-lvlup-pop" aria-live="polite"><span class="vlu-ring" aria-hidden="true"></span><b>★ LEVEL UP! ★</b><small>+${nUp*2} SP · +${nUp*3} GEMS</small></div>`:''}
+     ${nUp>0?`<div class="vs-lvlup-pop" aria-live="polite"><span class="vlu-ring" aria-hidden="true"></span><b>★ LEVEL UP! ★</b><small>+${nUp*2} SP · +${nUp*LEVEL_GEMS} GEMS</small></div>`:''}
      <div class="vs-xp-strip${nUp>0?' is-lvlup':''}">
       <strong class="vsx-lv${nUp>0?' is-up':''}">${nUp>0?'LV. '+S.lv+' <i class="vlu-arr">↑</i>':'LV. '+S.lv}</strong>
       <div class="vsx-track"><div class="v-xp-bar"><i style="--xp-w:${xpPct.toFixed(1)}%"></i></div><small>${S.xp} / ${need()} XP</small></div>
@@ -1735,8 +1735,8 @@ function buildMiniBiomeTrack(info){
 }
 // Cinematic Painted Biome Transition with Gilded Frame & Mini Biome Node Trail
 // risk: the enraged elite of the crossroads. It costs no energy.
-function atlasLaunchBattle(m,s,risk=false){
- if(ATLAS.launching||!risk&&!stageEnter(m,s))return
+function atlasLaunchBattle(m,s,risk=false,sure=false){
+ if(ATLAS.launching||!sure&&stageOpen(s)&&wornWarn(()=>atlasLaunchBattle(m,s,risk,true))||!risk&&!stageEnter(m,s))return
  ATLAS.launching=true
  let info=atlasNodeInfo(clamp(s,0,103))
  let bgUrl=`images/ui/bg_victory_b${info.bIdx}.jpg`
@@ -1823,6 +1823,12 @@ function returnToAtlas(targetWorld){
 function atlasLaunchNode(s){
  atlasLaunchBattle(0,s)
 }
+// What gear a biome asks for, on the card of every stage
+function roadSay(w){
+ const g=roadGear(w);if(!g)return ''
+ const n=Math.min(g.have,g.need),ok=n>=g.need
+ return `<p class="ac-gear ${ok?'ok':''}">${ok?`You wear ${g.say}`:`Made for ${g.say}`}<small>${ok?'The foes fight at their usual strength':`You wear ${n} of ${g.need}. Until then foes have up to ${Math.round(roadLack(w)*ROAD_LACK[0]*100)}% more health and strike ${Math.round(roadLack(w)*ROAD_LACK[1]*100)}% harder`}</small></p>`
+}
 function atlasSelectNode(s){
  ATLAS.sel=s
  let info=atlasNodeInfo(s)
@@ -1833,7 +1839,7 @@ function atlasSelectNode(s){
  if(card){
   let stars=S.stars[s]||0
   card.style.setProperty('--ac',info.bm.accent)
-  card.innerHTML=`<h4 class="ac-simple-title">${info.title}</h4>${locked?'':`<p class="ac-xp">${stageFirst(s)?'First win':'Replay'} <b>+${stageXp(s)} EXP</b></p><div class="goal-card">${goalList(s,goalBits(s))}${goalPrizes(s)}</div>`}
+  card.innerHTML=`<h4 class="ac-simple-title">${info.title}</h4>${locked?'':`<p class="ac-xp">${stageFirst(s)?'First win':'Replay'} <b>+${stageXp(s)} EXP</b></p><div class="goal-card">${goalList(s,goalBits(s))}${goalPrizes(s)}</div>${roadSay(info.bIdx)}`}
   <div class="ac-simple-act">${locked?`<span class="ac-lock">Clear Stage ${s} to unlock</span>`:`<button class="ac-battle-orb" onclick="event.stopPropagation();atlasLaunchBattle(0,${s})" title="Enter Battle" aria-label="Battle">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 19.5 4.5 19.5 9.5 9.5 19.5 6.5 16.5 16.5 6.5M5 15l4 4M4.5 19.5 6.5 17.5M9.5 4.5 4.5 4.5 4.5 9.5 9.5 14.5M19 15l-4 4M19.5 19.5 17.5 17.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>`}${info.isElite&&!locked?`<button class="ac-trial-orb" onclick="event.stopPropagation();atlasLaunchBattle(7,${s})" title="Storm Trial" aria-label="Storm Trial">⚡</button>`:''}${locked?'':`<span class="ac-cost" title="Every stage costs one energy">${atlasIcon('ui_energy',26)}1</span>`}</div>`
@@ -2579,6 +2585,7 @@ function drawNightLighting(t){
   }
  }
 
+ fireLights(lights,t)
  // 2. Active projectiles (glowing arrows, magic spells, fireballs, rockets, meteors)
  if(B.shots&&B.shots.length){
   for(let p of B.shots){

@@ -333,7 +333,7 @@ const TOTEM_ROSTER = [
   { id:'tot_t2_ward',    name:'Moon-Ward Totem',       t:2, src:'drop',   hue:235, p:{ pctHp:8 }, act:'battle_shield', trait:'Active: Start battle with +26 Shield · +8% HP' },
   { id:'tot_t2_venom',   name:'Bramble-Hex Totem',     t:2, src:'boss',   hue:125, p:{ pctAtk:9 }, act:'wither_hit', trait:'Active: Attacks apply Wither (−25% enemy DEF)' },
   // Legendary (High % buffs + strong actives)
-  { id:'tot_t3_solar',   name:'Solar Conduit Totem',   t:3, src:'boss',   hue:-25, p:{ pctAtk:13, cd:18 }, act:'rage_cast', trait:'Active: Skills grant +8 extra Rage · +13% ATK' },
+  { id:'tot_t3_solar',   name:'Solar Conduit Totem',   t:3, src:'boss',   hue:-25, p:{ pctAtk:13, cd:18 }, act:'rage_cast', trait:'Active: Skills grant +5 extra Rage · +13% ATK' },
   { id:'tot_t3_world',   name:'Worldroot Idol',        t:3, src:'craft',  hue:95,  p:{ pctHeal:22, pctHp:10 }, act:'turn_shield', trait:'Active: Grants +12 Shield at start of each turn' },
   { id:'tot_t3_sovereign',name:'Crypt-Lord Totem',     t:3, src:'arena',  hue:280, p:{ pctMinion:28, pctAtk:8 }, act:'minion_fury', trait:'Active: +28% Minion power & +8% ATK' },
   // Astral (Endgame % buffs + mythic actives)
@@ -880,10 +880,12 @@ function getRepairCost(uid) {
   const missing = x.maxDur - x.dur;
   const ratio = missing / Math.max(1, x.maxDur);
   const t = x.tier || 0;
-  const gold = Math.max(15, Math.round((25 + t * 35 + (x.u || 0) * 6) * (0.4 + ratio * 0.9)));
+  // Better, rarer and higher forged pieces cost far more to mend: every enhancement adds 18%, every refining 10%
+  const u = x.u || 0, forged = (1 + u * 0.18) * (1 + (x.ref || 0) * 0.1);
+  const gold = Math.max(25, Math.round([50, 150, 400, 950, 2000][t] * forged * (0.15 + ratio) / 5) * 5);
   const prof = typeof gearProfession === 'function' ? gearProfession(x) : 'metallurgy';
-  const qty1 = Math.max(1, Math.ceil((1 + t * 0.8) * (0.5 + ratio)));
-  const qty2 = Math.max(1, Math.ceil((1 + t * 0.6) * (0.4 + ratio)));
+  const qty1 = Math.max(1, Math.ceil((1 + t * 0.8) * (0.5 + ratio) * (1 + u / 12)));
+  const qty2 = Math.max(1, Math.ceil((1 + t * 0.6) * (0.4 + ratio) * (1 + u / 12)));
   const inputs = {};
   if (prof === 'metallurgy') {
     inputs.ironwood_ore = qty1;

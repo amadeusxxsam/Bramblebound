@@ -473,7 +473,22 @@ function stepBiome3Act(act, dt) {
   }
 
   if (act.kind === 'b3_vault') {
-    if (act.phase === 'ready') { if (act.t > 0.2) next('over'); return; }
+    if (act.phase === 'ready') {
+      if (act.t <= 0.2) return;
+      // it storms at the hero and only leaps when it is close
+      act.runX = clamp(hero.x + act.side * 230, 70, worldW() - 70);
+      next((u.x - act.runX) * act.side > 90 ? 'run' : 'over');
+      if (act.phase === 'run') b2Sfx('charge');
+      return;
+    }
+    if (act.phase === 'run') {
+      const dx = act.runX - u.x;
+      place(u.x + Math.sign(dx) * Math.min(Math.abs(dx), (400 + Math.min(1, act.t / 0.35) * 440) * dt));
+      u.dir = -act.side; u._walking = true; u.kick = 0;
+      if (rand() < dt * 34) spawnSmoke(u.x, u.y - 8, -Math.sign(dx) * 70, -30, 13, 'rgba(188,148,92,0.55)', 0.4, 1.4);
+      if (Math.abs(act.runX - u.x) < 6 || act.t > 3) { u._walking = false; act.startX = u.x; b2Sfx('leap'); next('over'); }
+      return;
+    }
     if (act.phase === 'over') {
       const p = clamp(act.t / 0.74, 0, 1);
       jump(act.startX, act.landX, p, 230);

@@ -86,7 +86,8 @@ function rivalUnit(i,x){
 const replicaNeeds=()=>{const want=Math.ceil((S.peak?.p||0)*REPLICA_NEED),n=maxBattleSlots(S.lv);return [
  {ok:bpNow()>=want,say:`Power ${hbNum(want)}`,now:hbNum(bpNow()),go:'inventory()'},
  {ok:S.load.length>=n,say:`${n} battle skills`,now:S.load.length,go:'skills()'}]}
-function duelStart(m){
+function duelStart(m,sure){
+ if(!sure&&wornWarn(()=>duelStart(m,true)))return
  peakNote()
  if(m===11){
   if(!arLeft('duel',DUEL_DAY))return toast('No duels left today')
@@ -205,7 +206,7 @@ function replicaWheel(){
  const gold=Math.round((500+S.clears*12)/50)*50,shard=(v,w,col,big)=>({icon:'ui_mirror_shard',v,n:'×'+v,name:v+' Mirror Shard'+(v>1?'s':''),w,col,big,give(){S.shards=(S.shards||0)+v}})
  const point=(v,w)=>({icon:'ui_sp_star',v,n:'×'+v,name:v+' skill point'+(v>1?'s':''),w,col:'#d59a35',big:1,give(){S.sp+=v}})
  return [{icon:'ui_gold_coin',v:gold,n:hbNum(gold),name:hbNum(gold)+' gold',w:22,col:'#a63a33',give(){S.g+=gold}},shard(1,22,'#2f5f9a'),point(1,11),{icon:'whetstone',v:4,n:'×4',name:'4 '+MAT_BY_ID.whetstone.name+'s',w:14,col:'#1c6b66',give(){addMat('whetstone',4)}},
-  shard(2,14,'#2f5f9a'),{icon:'ui_gems',v:8,n:'×8',name:'8 gems',w:10,col:'#5b3a86',give(){S.d+=8}},shard(3,4,'#d59a35',1),point(2,3)]
+  shard(2,14,'#2f5f9a'),{icon:'ui_gems',v:5,n:'×5',name:'5 gems',w:10,col:'#5b3a86',give(){S.d+=5}},shard(3,4,'#d59a35',1),point(2,3)]
 }
 // One win in four brings home one or two of the rival's pieces, worn as they are
 function duelLoot(foe){

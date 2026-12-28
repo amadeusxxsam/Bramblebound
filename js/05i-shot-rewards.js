@@ -4,7 +4,7 @@
 //   Long shot: up to 15% for distance.   Trick shot: 15% for a hit after a bounce.
 // Together never more than 50%. Whoever is pushed into a pit, water or lava is hurt by the fall and drops a few coins.
 
-const SHOT={step:.05,streak:.25,bull:.10,rage:5,far:.15,farFrom:900,farTo:1900,trick:.15,cap:.50,push:46,fall:.10}
+const SHOT={step:.05,streak:.25,bull:.10,rage:3,far:.15,farFrom:900,farTo:1900,trick:.15,cap:.50,push:46,fall:.10}
 const streakBonus=u=>Math.min(SHOT.streak,(u?.streak||0)*SHOT.step)
 // How near the path of the shot passes the middle of the body, from 0 (through it) upwards, in body heights
 function shotOff(v,p){
@@ -14,6 +14,7 @@ function shotOff(v,p){
 // The factor for this hit. Words appear once a turn, however many arrows fly.
 function shotBonus(u,v,p,direct,head){
  if(!human(u)||B.state!=='flight')return 1
+ if(p.steers)return 1+streakBonus(u) // a missile that finds its own way earns nothing for aim
  const a=u._aim??={},say=(k,m,c)=>{if(!a[k]){a[k]=1;label(v,m,c)}}
  let b=streakBonus(u)
  if(direct&&!head&&shotOff(v,p)<.16){b+=SHOT.bull;p.bull=true;if(!a.bull)u.rage=Math.min(100,u.rage+SHOT.rage);say('bull','Bullseye!','#ffe46b')}

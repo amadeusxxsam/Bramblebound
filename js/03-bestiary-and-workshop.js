@@ -205,6 +205,17 @@ const MONSTER_STATS={
   58:{hp:0.65,atk:1.00,def:2,agi:8},   // Spider Egg Sac (Destroyable Hatching Egg)
   59:{hp:0.95,atk:1.78,def:3,agi:8}    // Crypt Spiderling (Fast Hatched Runner)
 }
+// How much harder the road gets, on top of the table above: [health, attack] of ordinary foes, then of the boss, for every biome of the map.
+// Each step is meant to be a wall until your gear has grown: the second and third biome ask for a full set of Rare gear, the fourth for four Epic pieces,
+// the sixth for a full Epic set (ROAD_GEAR). Every piece that is missing makes the foes stronger, all of them missing: ROAD_LACK. The map says so.
+// Two foes at once strike twice as often, so each of them strikes a little weaker (ROAD_PAIR).
+const ROAD_MIGHT=[[1,1,1.38,1.35],[1.18,1.14,1.75,2.00],[1.24,1.16,1.75,1.70],[1.40,1.20,1.75,1.58],[1.55,1.28,2.05,1.85],[1.75,1.40,2.25,2.00],[1.95,1.50,2.45,2.10],[2.15,1.60,2.65,2.20]]
+const ROAD_LACK=[.45,.75],ROAD_PAIR=[1,1,.80,.68]
+const ROAD_GEAR=[null,[1,8,'a full set of Rare gear'],[1,10,'a full set of Rare gear, well forged'],[2,4,'four Epic pieces'],[2,6,'six Epic pieces'],[2,10,'a full set of Epic gear'],[3,4,'four Legendary pieces'],[3,8,'eight Legendary pieces']]
+// How many pieces you wear that count for this biome, and how many it asks for
+function roadGear(w){const g=ROAD_GEAR[w];if(!g)return null;return {tier:g[0],need:g[1],say:g[2],have:S.eq.filter(i=>i>=0&&(item(i)?.t??0)>=g[0]).length}}
+// 0: you wear all it asks for, 1: nothing of it
+function roadLack(w){const g=roadGear(w);return g?clamp(1-g.have/g.need,0,1):0}
 function applyBiome1ArchetypeStats(a,type){
  // Realistic role-based HP/DEF/AGI + monster-type & node-scaled ATK curve
  const cfg=MONSTER_STATS[type]
@@ -218,6 +229,10 @@ function applyBiome1ArchetypeStats(a,type){
  a.atk=Math.max(12,Math.round(a.atk*cfg.atk*b1StatNerf*nodeAtkMult*earlyGrace*(a.isSummon?0.84:1)))
  a.def=Math.max(0,a.def+Math.round(cfg.def*b1StatNerf))
  a.agi=Math.max(6,a.agi+cfg.agi)
+ if(!mode||mode===7){
+  const m=ROAD_MIGHT[world]||ROAD_MIGHT[7],b=a.boss?2:0,lack=roadLack(world),two=!a.boss&&!a.isSummon&&B?.pair?ROAD_PAIR[Math.min(3,world)]:1
+  a.hp=a.max=Math.round(a.max*m[b]*(1+lack*ROAD_LACK[0]));a.atk=Math.round(a.atk*m[b+1]*two*(1+lack*ROAD_LACK[1]))
+ }
  a._b1Cd={}
 }
 function wildUnit(a,forcedType){
@@ -682,9 +697,28 @@ function enemy3StateDrawBox(a){
  const hoverY=e3.flying?((e3.hoverY||118)+(a.flyAlt||0)):0
  return {e3,w,h,footY:e3.footY||0.96,hoverY}
 }
+// The figure exactly as it stands on the screen right now: pose, hover and all. paint() leaves its drawing order in a._draw, and a shot
+// that comes near is tested against that picture, so nothing bursts in the empty air beside a wing.
+const _hitCv=document.createElement('canvas'),_hitCx=_hitCv.getContext('2d',{willReadFrequently:true})
+function hitDrawn(a,px,py,box){
+ const d=a._draw;if(!d||time-d.at>.12)return null
+ const K=.5,R=Math.ceil(Math.max(box.w,box.h)*.75+30),oy=-box.hoverY-(a._jumpY||0)-box.h*.45
+ const lx=px-a.x,ly=py-a.y-oy
+ if(Math.abs(lx)>R||Math.abs(ly)>R)return false
+ const N=Math.ceil(R*2*K)
+ if(a._pic?.at!==d.at){
+  if(_hitCv.width<N)_hitCv.width=_hitCv.height=N
+  _hitCx.setTransform(1,0,0,1,0,0);_hitCx.globalAlpha=1;_hitCx.clearRect(0,0,_hitCv.width,_hitCv.height);_hitCx.save()
+  _hitCx.setTransform(K,0,0,K,R*K,(R-oy)*K);if(d.rot)_hitCx.rotate(d.rot)
+  try{ant(_hitCx,0,0,d.size,d.t,d.opt);_hitCx.restore();a._pic={at:d.at,N,px:_hitCx.getImageData(0,0,N,N).data}}catch{_hitCx.restore();a._draw=null;return null}
+ }
+ const P=a._pic,x=Math.floor((lx+R)*K),y=Math.floor((ly+R)*K)
+ return x>=0&&y>=0&&x<P.N&&y<P.N&&P.px[(y*P.N+x)*4+3]>150
+}
 function hitEnemyAlpha(a,px,py){
  const box=enemy3StateDrawBox(a)
  if(!box)return null
+ const seen=hitDrawn(a,px,py,box);if(seen!==null)return seen
  const {e3,w,h,footY,hoverY}=box
  const m=ensureEnemyMask(e3)
  // no shape to go by: a body-sized oval over the drawn figure

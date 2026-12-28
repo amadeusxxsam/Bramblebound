@@ -5,20 +5,21 @@
 // B.big = {u, plan, zones, need, hurt, turns, t, on, done}. B.bigSeen and B.bigHit feed the stage goals.
 // A new boss needs one line in BIG_ATTACKS under its monster number. Without one it borrows the attack that fits its biome.
 
-const BIG_PART=[.35,.45,.55] // of the hero's full health, by difficulty
+const BIG_PART=[.42,.54,.66] // of the hero's full health, by difficulty
 const bigDir=(h,u)=>u.x>=h.x?1:-1,bigIn=x=>clamp(x,110,worldW()-110)
 const BIG_ATTACKS={
- // Mossback: one wide circle under the hero
- 4:{name:'Earthbreaker',say:'Leave the marked ground',col:'#ff9a4a',cry:'heavy_hit',hit:'terrain',zones:h=>[{x:h.x,r:170}],fall:'quake'},
+ // Mossback: one very wide circle under the hero, and the ground cracks once more on the side away from the boss
+ 4:{name:'Earthbreaker',say:'Run toward the boss: the far side breaks too',col:'#ff9a4a',cry:'heavy_hit',hit:'terrain',fall:'quake',
+  zones(h,u){const d=bigDir(h,u);return d>0&&h.x<520||d<0&&h.x>worldW()-520?[{x:h.x,r:215}]:[{x:h.x,r:200},{x:h.x-d*340,r:125}]}},
  // Sporewick: two clouds side by side. One way out is long, the other short
  22:{name:'Spore Storm',say:'Two clouds: step out on the short side',col:'#7dff9a',cry:'boss2_cast',hit:'toxic',fall:'spores',
-  zones(h,u){let d=bigDir(h,u);if(d>0?h.x<330:h.x>worldW()-330)d=-d;return [{x:h.x,r:135},{x:h.x+d*285,r:135}]},
+  zones(h,u){let d=bigDir(h,u);if(d>0?h.x<330:h.x>worldW()-330)d=-d;return [{x:h.x,r:160},{x:h.x+d*330,r:160}]},
   after(h){h.poison=Math.max(h.poison||0,2);h.dot=Math.max(h.dot||0,Math.max(5,Math.round(h.max*.03)))}},
  // Honeybolt: three bolts with safe gaps between them
- 34:{name:'Queen’s Thunder',say:'Stand between the bolts',col:'#ffd23a',cry:'boss3_cast',hit:'superconduct',fall:'bolts',zones:h=>[-1,0,1].map(k=>({x:h.x+k*235,r:78}))},
+ 34:{name:'Queen’s Thunder',say:'Stand between the bolts',col:'#ffd23a',cry:'boss3_cast',hit:'superconduct',fall:'bolts',zones:h=>[-1,0,1].map(k=>({x:h.x+k*235,r:90}))},
  // Hexcoil: everything is struck except one circle of light
  46:{name:'Rune Judgement',say:'Reach the circle of light',col:'#a48cff',cry:'boss4_cast',hit:'boss4_slam',fall:'runes',safe:true,
-  zones(h,u){let d=rand()<.5?1:-1;if(h.x+d*300<120||h.x+d*300>worldW()-120)d=-d;return [{x:h.x+d*(230+rand()*60),r:88}]}}
+  zones(h,u){let d=rand()<.5?1:-1;if(h.x+d*340<120||h.x+d*340>worldW()-120)d=-d;return [{x:h.x+d*(265+rand()*70),r:76}]}}
 }
 const BIG_FITS=[4,22,34,46]
 const bigPlan=u=>BIG_ATTACKS[u.type]||{...BIG_ATTACKS[BIG_FITS[world%4]],col:WORLD_BIOMES[world]?.accent||'#ff9a4a'}
@@ -45,7 +46,7 @@ function bigGather(u,h){
  const plan=bigPlan(u),zones=plan.zones(h,u).map(z=>({x:bigIn(z.x),r:z.r}))
  // the hero must be able to walk: nothing holds the feet, and there is breath for the way
  h.snared=0;h.sp=Math.max(h.sp,Math.min(h.sta,50))
- B.big={u,h,plan,zones,need:Math.max(1,Math.round(u.max*(B.run?B.run.path?.18:.26:.12))),hurt:0,turns:B.turns,t:0,on:false,done:false};B.bigSeen=(B.bigSeen||0)+1
+ B.big={u,h,plan,zones,need:Math.max(1,Math.round(u.max*(B.run?B.run.path?.18:.26:.15))),hurt:0,turns:B.turns,t:0,on:false,done:false};B.bigSeen=(B.bigSeen||0)+1
  u._castSlot='attack';u._bossAnimT=.001;u._bossAnimDur=1.6
  chime('telegraph');chime(plan.cry);runBanner(plan.name,plan.say);B.watch=h.x;B.shake=Math.max(B.shake,7)
  bigPass(1.9)
