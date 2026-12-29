@@ -1,7 +1,7 @@
 'use strict';
 
 const atlas6=imageOf('images/atlas6.webp'),music6=[null,null]
-if(atlas6?.src)document.documentElement.style?.setProperty("--atlas6","url("+atlas6.src+")")
+if(atlas6)document.documentElement.style?.setProperty("--atlas6","url("+new URL('images/atlas6.webp',document.baseURI).href+")")
 function play6(battle){
  music6.forEach((a,i)=>{if(!a)return;if(!S.volume||i!==+battle)a.pause();else a.play().catch(()=>toast('Select a supported audio file'))})
 }
@@ -365,7 +365,7 @@ function drawMagic7(u){
 function sun7(n){return `<i class="rune" style="width:${n}px;height:${n}px;background-position:0 100%"></i>`}
 
 // 100 px RGBA flipbooks (fx01-fx20 CodeManu + fx21-fx34 Drop 2 open-licensed sheets). Frame limits exclude empty trailing cells.
-const reels8=[null,...Array.from({length:34},(_,i)=>`effects/fx${String(i+1).padStart(2,'0')}.png`).map(imageOf)]
+const reels8=[null,...Array.from({length:34},(_,i)=>`effects/fx${String(i+1).padStart(2,'0')}.png`).map(u=>imageOf(u))]
 const ends8=[0,75,61,61,73,41,46,61,61,61,31,61,61,61,61,121,61,91,61,86,61,26,30,30,30,30,24,30,30,24,30,30,26,7,30]
 const uses8=['','Chain spark','Double tap','Frost','Volley','Arcane hit','Fireball','Meteor','Shield','Meteor trail','Dash impact','Burn','Hailstorm','Gravity','Blink','Quake pulse','Sunburst','Venom','Veil','Ice spires','Healing','Cluster explosion','Solar fire ring','Napalm flames','Magma eruption','EMP electric ring','Frost cyclone','Soul wisps','Shadow tendrils','Chrono wheel','Starlight bloom','Laser streaks','Star puff','Arcane burst','Flame cross']
 // The frames are small: each is enlarged once, softened, with its cell edges faded out, and kept. Playback blends from frame to frame and adds a glow.

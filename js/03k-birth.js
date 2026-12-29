@@ -51,7 +51,8 @@ function birthScreen(reclass=false){
   <div class="bi-stage"><span class="hb-altar"></span><canvas id="preview" width="800" height="600"></canvas>${biAgain?`<p class="bi-name">${S.name}</p>`:`<label class="bi-name"><input id="heroNameInput" type="text" value="${S.name}" maxlength="14" placeholder="Pip" autocomplete="off" spellcheck="false" aria-label="Your hero's name" oninput="S.name=heroName(this.value)" onchange="this.value=S.name" onkeydown="if(event.key==='Enter')this.blur()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19Z"/></svg></label>`}</div>
   <aside class="bi-card bi-paths"></aside>
   <nav class="bi-row l" aria-label="Classes">${[0,1,2].map(coin).join('')}</nav><div class="bi-go"></div><nav class="bi-row r" aria-label="More classes">${[3,4,5].map(coin).join('')}</nav></section>`
- for(const c of CLASSES)new Image().src=biScene(c.id)
+ // the class in front loads at once, the others follow behind it
+ artWarm(CLASSES.flatMap(c=>[imageOf(biScene(c.id)),...Object.values(HERO_RIGS[c.id]?.parts||{}),HERO_RIGS[c.id]?.headCap]),true)
  biFx(M.querySelector('.bi-fx'));biDraw()
 }
 const biScene=c=>`images/ui/skills/${CLASSES[c].name.toLowerCase()}.webp?v=atlas162`

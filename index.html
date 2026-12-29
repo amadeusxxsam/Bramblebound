@@ -5,9 +5,98 @@
   <title>Bramblebound • Frostbell 0.9</title>
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <!-- Fonts: Nunito & Fraunces (SIL OFL 1.1). Animated effects: Free Pixel Effects Pack, CodeManu (CC0 1.0). See LICENSES.txt. -->
-  <link rel="stylesheet" href="css/styles.css?v=atlas182">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- Always wide, always full screen. -->
+  <style>
+    html{--page-w:1vw;--page-h:1vh}
+    html.page-turned{--page-w:1vh;--page-h:1vw;overflow:hidden}
+    html.page-turned body{position:fixed;left:100vw;left:100dvw;top:0;width:100vh;width:100dvh;height:100vw;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
+  </style>
+  <script>
+    // An upright phone gets the whole page turned a quarter to the right. Touches and positions are translated here, in one place,
+    // so the game always sees a wide screen. viewSize() is the size it has to fill.
+    (function(){
+      var root=document.documentElement,on=false,W=function(){return innerWidth}
+      var touch=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/.test(navigator.userAgent)
+      function turn(){
+        var a=document.activeElement
+        if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='range'&&a.type!=='checkbox')return // the keyboard changes the size, not the phone
+        on=touch&&innerHeight>innerWidth;root.classList.toggle('page-turned',on)
+      }
+      turn();addEventListener('resize',turn)
+      window.viewSize=function(){return on?[innerHeight,innerWidth]:[innerWidth,innerHeight]}
+      function box(r){return on?new DOMRect(r.top,W()-r.right,r.height,r.width):r}
+      var M=MouseEvent.prototype,x=Object.getOwnPropertyDescriptor(M,'clientX').get,y=Object.getOwnPropertyDescriptor(M,'clientY').get
+      Object.defineProperty(M,'clientX',{configurable:true,enumerable:true,get:function(){return on?y.call(this):x.call(this)}})
+      Object.defineProperty(M,'clientY',{configurable:true,enumerable:true,get:function(){return on?W()-x.call(this):y.call(this)}})
+      var rect=Element.prototype.getBoundingClientRect,rects=Range.prototype.getClientRects,at=Document.prototype.elementFromPoint
+      Element.prototype.getBoundingClientRect=function(){return box(rect.call(this))}
+      Range.prototype.getClientRects=function(){var l=rects.call(this);return on?Array.from(l,box):l}
+      Document.prototype.elementFromPoint=function(a,b){return on?at.call(this,W()-b,a):at.call(this,a,b)}
+
+      // Browsers allow full screen only from a click or a key, so Play does it, and any later click if the player has left it.
+      function goFull(){
+        var ask=root.requestFullscreen||root.webkitRequestFullscreen
+        if(!ask||document.fullscreenElement||document.webkitFullscreenElement||navigator.userActivation&&!navigator.userActivation.isActive)return
+        try{
+          Promise.resolve(ask.call(root,{navigationUI:'hide'})).then(function(){
+            var o=screen.orientation,k=navigator.keyboard
+            if(o&&o.lock)o.lock('landscape').catch(function(){})
+            if(k&&k.lock)k.lock(['Escape']).catch(function(){}) // Escape keeps closing windows in the game; holding it leaves full screen
+          }).catch(function(){})
+        }catch(e){}
+      }
+      document.addEventListener('click',goFull,true)
+    })()
+  </script>
+  <link rel="preload" href="fonts/insidia.regular.otf" as="font" type="font/otf" crossorigin>
+  <!-- The start screen stands on its own, so it shows before the big style sheet and the scripts have arrived. 08-art-plan.js fills its bar. -->
+  <style>
+    @font-face{font-family:Insidia;src:url(fonts/insidia.regular.otf) format('opentype');font-display:swap}
+    #startScreen{position:fixed;inset:0;z-index:5000;overflow:hidden;display:grid;align-content:space-between;justify-items:center;padding:calc(9*var(--page-h)) 24px calc(10*var(--page-h));box-sizing:border-box;text-align:center;color:#fff3cf;font:400 18px/1.3 Insidia,Georgia,serif;background:#0c130d url(images/ui/bg_victory_b0.jpg) center/cover;transition:opacity .5s ease}
+    #startScreen:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 25%,#050906b8 100%),linear-gradient(#050906a6,transparent 34%,transparent 60%,#050906c4)}
+    #startScreen>*{position:relative}
+    #startScreen .boot-title{font:400 clamp(38px,min(calc(10*var(--page-w)),calc(17*var(--page-h))),124px)/1 Insidia,Georgia,serif;letter-spacing:.02em;color:#ffe7a6;text-shadow:0 3px 0 #5a3410,0 8px 30px #000c,0 0 60px #ffc86166}
+    #startScreen .boot-foot{display:grid;grid-template-columns:100%;justify-items:center;align-content:end;width:min(440px,calc(82*var(--page-w)));height:84px}
+    #startScreen .boot-load,#startScreen .boot-play{grid-area:1/1;align-self:end;transition:opacity .35s ease,transform .35s ease}
+    #startScreen .boot-load{width:100%;pointer-events:none;text-shadow:0 2px 6px #000}
+    #startScreen .boot-load s{display:block;height:16px;margin-top:10px;padding:3px;box-sizing:border-box;border-radius:99px;background:#060a07cc;box-shadow:0 0 0 1.5px #ffd87880,0 6px 20px #0009}
+    #startScreen .boot-load i{display:block;width:4%;min-width:10px;height:100%;border-radius:99px;background:linear-gradient(#ffe9ad,#e8a13a)}
+    #startScreen .boot-play{min-width:240px;box-sizing:border-box;padding:17px 52px 19px;border:2px solid #ffd58a;border-radius:99px;background:linear-gradient(#f7923c,#c9480f);color:#fff6dc;font:400 32px/1 Insidia,Georgia,serif;letter-spacing:.04em;text-shadow:0 2px 3px #5a1d00;box-shadow:0 8px 26px #000a,0 0 34px #ff9a3c66;cursor:pointer;opacity:0;visibility:hidden;transform:translateY(12px)}
+    #startScreen .boot-play:hover{filter:brightness(1.1)}
+    #startScreen .boot-play:focus-visible{outline:3px solid #fff3cf;outline-offset:4px}
+    #startScreen .boot-play:active{transform:translateY(2px)}
+    #startScreen.ready .boot-load{opacity:0}
+    #startScreen.ready .boot-play{opacity:1;visibility:visible;transform:none}
+    #startScreen.gone{opacity:0;pointer-events:none}
+    @media(max-height:420px),(orientation:portrait) and (max-width:420px){#startScreen{padding:calc(6*var(--page-h)) 24px}#startScreen .boot-play{padding:12px 44px 14px;font-size:26px}}
+    @media(prefers-reduced-motion:reduce){#startScreen,#startScreen *{transition:none}}
+  </style>
 </head>
 <body>
+  <div id="startScreen">
+    <div class="boot-title" role="heading" aria-level="1">Bramblebound</div>
+    <div class="boot-foot">
+      <div class="boot-load" role="status"><span>Loading</span><s><i></i></s></div>
+      <div class="boot-play" role="button" tabindex="0">Play</div>
+    </div>
+  </div>
+  <script>
+    // startBar(k) fills the bar, startReady() shows Play. Both only once the game's own scripts are here; after 45 seconds Play shows anyway.
+    (function(){
+      var el=document.getElementById('startScreen'),bar=el.querySelector('i'),play=el.querySelector('.boot-play'),at=.04,to=.12
+      var run=setInterval(function(){at+=(to-at)*.12;bar.style.width=(at*100).toFixed(1)+'%'},50)
+      window.startBar=function(k){to=Math.max(to,Math.min(1,k))}
+      window.startReady=function(){if(el.classList.contains('ready'))return;clearInterval(run);bar.style.width='100%';el.classList.add('ready');play.focus({preventScroll:true})}
+      setTimeout(startReady,45000)
+      play.onclick=function(){if(el.classList.contains('gone'))return;el.classList.add('gone');if(typeof audio7==='function')audio7();setTimeout(function(){el.remove()},500)}
+      // the game behind it must not hear the keys
+      addEventListener('keydown',function(e){if(el.isConnected&&!el.classList.contains('gone')){e.stopImmediatePropagation();if((e.key==='Enter'||e.key===' ')&&el.classList.contains('ready')){e.preventDefault();play.click()}}},true)
+    })()
+  </script>
+  <link rel="stylesheet" href="css/styles.css?v=atlas186">
   <div id="game">
     <canvas id="scene" width="1280" height="720"></canvas>
     <div id="ui"></div>
@@ -16,43 +105,46 @@
   </div>
   <div id="rotate"></div>
 
+  <script src="js/00-art-loader.js?v=atlas186"></script>
   <script src="data/bounds.js"></script>
-  <script src="js/skills-data.js?v=atlas182"></script>
- <script src="js/items-data.js?v=atlas182"></script>
- <script src="js/materials-data.js?v=atlas182"></script>
-  <script src="js/icons-atlas.js?v=atlas182"></script>
-  <script src="js/01-sprites-and-inventory.js?v=atlas182"></script>
-  <script src="js/02-world-and-fx.js?v=atlas182"></script>
-  <script src="js/03-bestiary-and-workshop.js?v=atlas182"></script>
-  <script src="js/forge-poses.js?v=atlas182"></script>
-  <script src="js/03b-forge-ui.js?v=atlas182"></script>
-  <script src="js/03c-forge-guide.js?v=atlas182"></script>
-  <script src="js/03d-hub-ui.js?v=atlas182"></script>
-  <script src="js/03e-market-ui.js?v=atlas182"></script>
-  <script src="js/03f-quests-ui.js?v=atlas182"></script>
-  <script src="js/03g-energy-and-potions.js?v=atlas182"></script>
-  <script src="js/03h-arena-gear.js?v=atlas182"></script>
-  <script src="js/03i-monster-book.js?v=atlas182"></script>
-  <script src="js/03j-rigs.js?v=atlas182"></script>
-  <script src="js/03k-birth.js?v=atlas182"></script>
-<script src="js/04-town-skills-magic.js?v=atlas182"></script>
-  <script src="js/05-core-and-combat.js?v=atlas182"></script>
-  <script src="js/05b-arena.js?v=atlas182"></script>
-  <script src="js/05c-training.js?v=atlas182"></script><script src="js/05d-duel.js?v=atlas182"></script><script src="js/05e-gauntlet.js?v=atlas182"></script>
-<script src="js/05f-duo.js?v=atlas182"></script>
-<script src="js/05g-big-attacks.js?v=atlas182"></script>
-<script src="js/05h-goals-and-crossroads.js?v=atlas182"></script>
-<script src="js/05i-shot-rewards.js?v=atlas182"></script>
-<script src="js/05j-battlefield.js?v=atlas182"></script>
-<script src="js/05k-battle-text.js?v=atlas182"></script>
-<script src="js/05l-loot-collect.js?v=atlas182"></script>
-<script src="js/05m-aim-cancel.js?v=atlas182"></script>
-<script src="js/06-skills-combat.js?v=atlas182"></script>
-  <script src="js/06b-biome2.js?v=atlas182"></script>
-  <script src="js/06c-biome3.js?v=atlas182"></script>
-  <script src="js/06d-biome4.js?v=atlas182"></script>
-  <script src="js/06e-ruins.js?v=atlas182"></script>
-  <script src="js/06f-husk.js?v=atlas182"></script>
-  <script src="js/07-debug-sandbox.js?v=atlas182"></script>
+  <script src="js/skills-data.js?v=atlas186"></script>
+ <script src="js/items-data.js?v=atlas186"></script>
+ <script src="js/materials-data.js?v=atlas186"></script>
+  <script src="js/icons-atlas.js?v=atlas186"></script>
+  <script src="js/01-sprites-and-inventory.js?v=atlas186"></script>
+  <script src="js/02-world-and-fx.js?v=atlas186"></script>
+  <script src="js/03-bestiary-and-workshop.js?v=atlas186"></script>
+  <script src="js/forge-poses.js?v=atlas186"></script>
+  <script src="js/03b-forge-ui.js?v=atlas186"></script>
+  <script src="js/03c-forge-guide.js?v=atlas186"></script>
+  <script src="js/03d-hub-ui.js?v=atlas186"></script>
+  <script src="js/03e-market-ui.js?v=atlas186"></script>
+  <script src="js/03f-quests-ui.js?v=atlas186"></script>
+  <script src="js/03g-energy-and-potions.js?v=atlas186"></script>
+  <script src="js/03h-arena-gear.js?v=atlas186"></script>
+  <script src="js/03i-monster-book.js?v=atlas186"></script>
+  <script src="js/03j-rigs.js?v=atlas186"></script>
+  <script src="js/03k-birth.js?v=atlas186"></script>
+<script src="js/04-town-skills-magic.js?v=atlas186"></script>
+  <script src="js/05-core-and-combat.js?v=atlas186"></script>
+  <script src="js/05b-arena.js?v=atlas186"></script>
+  <script src="js/05c-training.js?v=atlas186"></script><script src="js/05d-duel.js?v=atlas186"></script><script src="js/05e-gauntlet.js?v=atlas186"></script>
+<script src="js/05f-duo.js?v=atlas186"></script>
+<script src="js/05g-big-attacks.js?v=atlas186"></script>
+<script src="js/05h-goals-and-crossroads.js?v=atlas186"></script>
+<script src="js/05i-shot-rewards.js?v=atlas186"></script>
+<script src="js/05j-battlefield.js?v=atlas186"></script>
+<script src="js/05k-battle-text.js?v=atlas186"></script>
+<script src="js/05l-loot-collect.js?v=atlas186"></script>
+<script src="js/05m-aim-cancel.js?v=atlas186"></script>
+<script src="js/06-skills-combat.js?v=atlas186"></script>
+  <script src="js/06b-biome2.js?v=atlas186"></script>
+  <script src="js/06c-biome3.js?v=atlas186"></script>
+  <script src="js/06d-biome4.js?v=atlas186"></script>
+  <script src="js/06e-ruins.js?v=atlas186"></script>
+  <script src="js/06f-husk.js?v=atlas186"></script>
+  <script src="js/07-debug-sandbox.js?v=atlas186"></script>
+  <script src="js/08-art-plan.js?v=atlas186"></script>
+  <script src="js/09-online.js?v=atlas186"></script>
 </body>
 </html>

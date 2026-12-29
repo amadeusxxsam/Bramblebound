@@ -1,6 +1,5 @@
 'use strict';
 const sprites={},spriteKeys=["visor2", "hand11", "wing10f1", "bracelet1", "ring10", "wing11f6", "locks2", "wing10f3", "wing-10f6", "shut0", "face1", "glove10", "hand10", "wing11f7", "neck1", "wing10", "foot-10", "wing-11f7", "ring-11", "wing-11f2", "wing11f3", "wing-10f7", "wing-11f5", "ring-10", "wing10f7", "foot10", "foot11", "neck0", "wing-11f4", "shield1", "wing11f8", "wing11f4", "shut1", "wing-10f3", "domino1", "shut2", "tunic0", "wing-10f8", "wing10f2", "wing-11f8", "wing-10f1", "hand-10", "wing-10f5", "base1", "wing-11", "wing11f1", "wing-10f2", "visor1", "tunic1", "shield0", "wing10f8", "boot-10", "boot11", "glove-10", "glove-11", "bracelet0", "wing-11f3", "boot10", "wing10f5", "domino2", "ring11", "wing11", "wing-11f1", "wing11f5", "wing10f4", "base0", "boot-11", "wing-10f4", "locks1", "wing10f6", "visor0", "locks0", "face2", "foot-11", "wing11f2", "wing-11f6", "hand-11", "wing-10", "face0", "glove11", "domino0"],tintCache=new Map()
-function imageOf(url){if(typeof Image==='undefined')return null;let im=new Image();im.src=url;return im}
 const lootArt=imageOf('images/relics.webp'),terrainArt=imageOf('images/terrain.webp')
 function getComputedArt(){return typeof getComputedStyle==='undefined'?'':getComputedStyle(document.documentElement).getPropertyValue('--relics').trim().replace(/^url\(["']?|["']?\)$/g,'')}
 for(let n of spriteKeys)sprites[n]=imageOf('sprites/'+n+'.webp')
@@ -129,17 +128,8 @@ function drawWeaponVFX(c,t,size,rank,rar,layer,nightBoost=false){
 
 // === MODULAR EQUIPMENT SPRITE LOADER (Wings, Cloaks, Masks & Armor Sets v113) ===
 const EQUIP_SPRITES={wings:{},cloaks:{},masks:{},helms:{},body:{},gloves:{},boots:{},sets:{}};
-// Equipment art loader: a dropped request is retried, so one network hiccup can't leave a hero half-dressed until reload.
-function equipImage(url){
- const im=imageOf(url);if(!im)return im;
- // A sprite counts as there only once it has fully arrived. Browsers report its size earlier, while it still draws as nothing: fitted copies
- // made at that moment would stay empty (an invisible item) until the next reload.
- const size=typeof HTMLImageElement!=='undefined'&&Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'naturalWidth');
- if(size)Object.defineProperty(im,'naturalWidth',{get:()=>im.complete?size.get.call(im):0});
- let tries=0;
- im.addEventListener('error',()=>{if(tries<4)setTimeout(()=>{im.src=url+'&retry='+tries},600*Math.pow(3,tries++));else console.warn('[Bramblebound] missing equipment image:',url)});
- return im;
-}
+// Equipment art: retries and the check for half-loaded pictures are in imageOf (00-art-loader.js)
+const equipImage=url=>imageOf(url);
 function getWingSprites(id){
  if(!id||!id.startsWith('wng_'))return null;
  if(!EQUIP_SPRITES.wings[id]){
@@ -711,18 +701,17 @@ const HERO_RIGS={};
   tusks:[[94,262,102,284,121,296,137,300,134,262],[155,262,158,299,173,292,186,275,186,262]]});
  for(const [jobKey,cfg] of Object.entries(defs)){
   const rig={cfg,parts:{},ready:false};
-  const loads=[];
-  for(const pn of reqParts){
-   const im=imageOf(cfg.folder+'/'+pn+'.png?v=atlas156');
-   rig.parts[pn]=im;
-   if(im&&typeof im.decode==='function')loads.push(im.decode().catch(()=>{}));
-  }
+  for(const pn of reqParts)rig.parts[pn]=imageOf(cfg.folder+'/'+pn+'.png?v=atlas156');
   rig.headCap=equipImage(cfg.folder+'/head_cap.png?v=atlas156'); // antenna-free forehead, used under helmets
   HERO_RIGS[jobKey]=rig;
-  if(loads.length)Promise.all(loads).then(()=>{
-   rig.ready=!!(rig.parts.torso?.naturalWidth&&rig.parts.head_open?.naturalWidth);
-   if(typeof portrait==='function')portrait();
-  });
+  // A class loads when its hero is first drawn. Until all its parts are there it is not drawn at all.
+  Object.defineProperty(rig,'ready',{configurable:true,get(){
+   const all=[...Object.values(rig.parts),rig.headCap];let wait=false;
+   for(const im of all){if(im?.art==='asleep')im.wake();if(!artDone(im)){wait=true;if(!im._tells){im._tells=1;im.addEventListener('load',()=>setTimeout(()=>{if(rig.ready&&!rig._told){rig._told=1;if(typeof portrait==='function')portrait()}}))}}}
+   if(wait)return false;
+   const ok=!!(rig.parts.torso?.naturalWidth&&rig.parts.head_open?.naturalWidth);
+   Object.defineProperty(rig,'ready',{value:ok});rig.failed=!ok;return ok;
+  }});
  }
 })();
 
@@ -1353,7 +1342,7 @@ function _drawHeroRig(c,x,y,size,t,opt,rig){
 }
 
 function ant(c,x,y,size,t,opt={}){
- if(opt.monster===undefined){const _r=HERO_RIGS[opt.job??(typeof S!=='undefined'?S.job:0)]||HERO_RIGS[0];if(_r&&_r.ready)return drawModularHero(c,x,y,size,t,opt,_r)}
+ if(opt.monster===undefined){const _r=HERO_RIGS[opt.job??(typeof S!=='undefined'?S.job:0)]||HERO_RIGS[0];if(_r){if(_r.ready)return drawModularHero(c,x,y,size,t,opt,_r);if(!_r.failed)return}} // still loading: the old puppet below is only for a hero whose art is missing
  if(opt.monster!==undefined)return petArt(c,x,y,size,t,opt);if(!sprites.face0?.naturalWidth)return
  let {windup=0,dir=1,gear=[],tone=0,boss=false,move=0,hit=0,kick=0,ang=0,rank=0,kind=0,rar=0,side=false,portrait=false,show=true}=opt
  let bob=Math.sin(t*3.6),march=Math.sin(t*15)*move,step=Math.abs(march),turn=side?1:0,h=turn,flap=Math.round((.5+.5*Math.sin(t*(move?9:4.6)))*8),skin=[0,-55,127,194,295,73,230][tone%7]
@@ -1423,7 +1412,6 @@ function portrait(){
  let f=document.getElementById('face')
  if(f){let q=f.getContext('2d');q.clearRect(0,0,f.width,f.height);ant(q,70,187,.73,1,{...appearance(),portrait:true})}
 }
-if(typeof Image!=='undefined')Promise.all(Object.values(sprites).map(p=>p.decode().catch(()=>{}))).then(portrait)
 
 
 let screen=0,bagPage=0,filterSlot=-1,merch='',dress=[],tool='',dragID=-1

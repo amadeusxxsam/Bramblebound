@@ -2,8 +2,8 @@
 // Such a hero is a unit with its own u.kit {eq, job, classes, lv, skills, load, arrow, belt}. kitOf(u) and kitHas(u,n) in 05 read it, so every
 // piece of gear, class and skill works for it exactly as it does for you. It never touches your save, your gear, your arrows or your potions.
 
-const duelOn=()=>mode===11||mode===12
-const duelLabel=()=>mode===12?'Your Replica':'Duel'
+const duelOn=()=>mode===11||mode===12||mode===14 // 14: friend match over the internet, see 09-online.js
+const duelLabel=()=>mode===14?'Friend match':mode===12?'Your Replica':'Duel'
 const DUEL_FEE=5,DUEL_WIN=10,DUEL_DAY=3,REPLICA_NEED=.9,DUEL_HP=3 // hero against hero would be over in two turns: both fight with triple health
 // From turn 21 on every hit grows, faster and faster, so nobody can hide behind healing forever
 const duelHeat=()=>{const n=Math.max(0,B.turn-20);return 1+.1*n+.01*n*n}

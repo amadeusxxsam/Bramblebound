@@ -353,7 +353,7 @@ function arena(sel){
   ${ARENA_MODES.map((a,i)=>thing(a.at,a.w,a.art,a.name,`arPick(${i})`,`${i===arMode&&arShow?'on':''} ${a.mode?'':'soon'} ${a.key}`,a.key==='replica'?`<span class="ar-shard">${_fIco('ui_mirror_shard',54)}</span>`:'')).join('')}
   ${thing(1142,172,['hall',3],'Market','arShop()','market')}
   ${arShow?arPanel(m):`<p class="ar-hint"><span>Choose where to go</span></p>`}
-  <footer class="ar-foot"><button class="plain ar-bench" onclick="duoOpen()">${arSpr('hall',4,86)}<span>Two players,<br>one screen</span></button><button class="plain ar-bench" onclick="arBoard()">${arSpr('hall',1,86)}<span>Your<br>records</span></button></footer></section>`)
+  <footer class="ar-foot"><button class="plain ar-bench" onclick="duoOpen()">${arSpr('hall',4,86)}<span>Two players,<br>one screen</span></button>${netShown()?`<button class="plain ar-bench" onclick="netOpen()">${arSpr('arena',3,86)}<span>Friend match,<br>online</span></button>`:''}<button class="plain ar-bench" onclick="arBoard()">${arSpr('hall',1,86)}<span>Your<br>records</span></button></footer></section>`)
 }
 function arPick(i){chime('page');arBoardOpen=false;arena(i)}
 let arBoardOpen=false

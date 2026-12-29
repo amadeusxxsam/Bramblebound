@@ -22,7 +22,7 @@ let sceneK=1,sceneCap=2,sceneLag=.016
  if(sb&&sb.set)Object.defineProperty(ctx,'shadowBlur',{configurable:true,get(){return sb.get.call(this)/sceneK},set(v){sb.set.call(this,v*sceneK)}})
 }
 function fit(){
- const z=Math.min(innerWidth/1280,innerHeight/720),k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,1,S.gfx===2?1:S.gfx===1?2:sceneCap),cv=ctx.canvas
+ const [vw,vh]=viewSize(),z=Math.min(vw/1280,vh/720),k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,1,S.gfx===2?1:S.gfx===1?2:sceneCap),cv=ctx.canvas
  G.style.transform='translate(-50%,-50%) scale('+z+')'
  if(k!==sceneK||!cv.style.width){sceneK=k;cv.style.width='1280px';cv.style.height='720px';cv.width=1280*k;cv.height=720*k;ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'}
 }
@@ -38,7 +38,6 @@ function home(){
  B=null;page='';M.innerHTML='';keys={};save();let hr=new Date().getHours()
  G.className=(S.theme===2||(!S.theme&&(hr<6||hr>=19)))?'night':''
  G.style.backgroundImage='';G.style.backgroundSize='';G.style.backgroundPosition=''
- $('rotate').textContent='Turn your phone sideways for larger controls'
  ui.innerHTML=village()
   portrait()
   if(!S.born)birthScreen()
@@ -370,7 +369,8 @@ function frame(now){
  fpsTick(rawDt);
  if(!S.gfx&&B&&!M.firstChild&&rawDt>0&&rawDt<.2){sceneLag+=(rawDt-sceneLag)*.02;if(sceneLag>.036&&sceneK>1){sceneCap=Math.max(1,sceneK-.5);sceneLag=.016;fit()}}
  if(!M.firstChild){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,1280,720)}
- if(B){if(!M.firstChild){try{step(dt);if(B){tracking(dt);paint()}}catch(err){console.error('[Bramblebound frame]',err);for(let _k=0;_k<8;_k++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}}if(B?.state==="end")celebrate(time)}
+ const hold=typeof artHold==='function'&&artHold() // the pictures of this fight are still on their way
+ if(B){if(!M.firstChild&&!hold){try{step(dt);if(B){tracking(dt);paint()}}catch(err){console.error('[Bramblebound frame]',err);for(let _k=0;_k<8;_k++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}}if(B?.state==="end")celebrate(time)}
  else if(!M.firstChild){
  townPaint(time)
  }else if(page==='effects'){project8()}else if($('preview')){
@@ -1691,7 +1691,7 @@ function terrain(){
  if(hi<=lo){B.lo=B.hi=null;B.dirty=false;return}
  c.clearRect(lo,0,hi-lo,lh)
  let bArt=(typeof BIOME_LAND_ARTS!=='undefined'&&BIOME_LAND_ARTS[bIdx]?.complete&&BIOME_LAND_ARTS[bIdx]?.naturalWidth)?BIOME_LAND_ARTS[bIdx]:null
- if(!bArt&&!terrainArt?.naturalWidth)return
+ if(!bArt&&(!artDone(BIOME_LAND_ARTS[bIdx])||!terrainArt?.naturalWidth))return
  if(!B.h0&&B.h)B.h0=B.h.slice()
  let qWear=B.quakeWear||0
  const _soilRim=['rgba(54,42,24,','rgba(26,54,44,','rgba(116,74,30,','rgba(48,54,68,','rgba(154,206,240,','rgba(92,158,162,','rgba(64,26,20,','rgba(58,36,84,'][bIdx]||'rgba(54,42,24,'

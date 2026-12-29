@@ -980,7 +980,8 @@ function petArt(c,x,y,size,t,o){
   }
   c.restore();return
  }
- if(!fauna?.naturalWidth)return
+ if(e3&&!artDone(e3.idle))return // its own picture is on its way; the old sheet is only for creatures without one
+ if(!(k>=6?atlas6:fauna)?.naturalWidth)return
  let [,sx,sy,w,h]=species[k],moth=[2,7,13].includes(k)
  let height=(profile?126:size*[248,280,255,195,253,248,263,205,213,240,234,235,271,261][k]),width=height*w/h
  let float=moth&&!profile?height*.15+6*sin(t*4):0

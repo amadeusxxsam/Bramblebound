@@ -385,6 +385,7 @@ const BIOME_PROP_FX=[
 function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed){
  let sheet=B.arenaBg?arenaSheet(bIdx):BIOME_PROP_ARTS[bIdx]
  if(!sheet||!sheet.complete||!sheet.naturalWidth){
+  if(!artDone(sheet))return // on its way
   prop((bIdx%3)*3+(slot%3),x,y,w,flip)
   return
  }
@@ -1171,7 +1172,7 @@ function hudMarkup(can,label){
       const firstC=firstCid?CONS_BY_ID[firstCid]:null;
       const trayItems=bArr.map((cid,bi)=>{
         const c=cid?CONS_BY_ID[cid]:null,qty=cid?getCons(cid):0;
-        const dis=!can||B.potion||!c||qty<=0||mode===4||!!drinkBlock(u,c);
+        const dis=!can||B.potion||!c||qty<=0||mode===4||mode===14||!!drinkBlock(u,c);
         return `<button class="skillkey potkey belt-pop-slot${c?' has-item':''}" ${c?`style="--item-col:${c.col}"`:''} title="${c?c.name+' · '+(can&&drinkBlock(u,c)||c.desc):'Empty Tactical Belt Slot '+(bi+1)+' (equip in Bag)'}" onclick="useBeltSlot(${bi})" ${dis?'disabled':''}><span class="medallion" style="font-size:22px;color:${c?c.col:'#8a7a68'}">${c?((typeof hasAtlasIcon==='function'&&hasAtlasIcon(c.id))?atlasIcon(c.id,46):c.glyph):'＋'}</span><span class="sk-ring" aria-hidden="true"></span><sup>B${bi+1}</sup><span class="sk-cost">${c?'×'+qty:'—'}</span><b>${c?c.short:'Empty'}</b></button>`;
       }).join('');
       const beltOpen=!!(B&&B.beltOpen&&can&&!B.potion);
@@ -1180,7 +1181,7 @@ function hudMarkup(can,label){
           <div class="belt-tray-hdr"><span>Tactical Belt</span><small>${readyCount}/${maxSlots} Ready</small></div>
           <div class="belt-tray-grid">${trayItems}</div>
         </div>
-        <button id="beltTrigger" class="skillkey potkey belt-trigger${beltOpen?' open':''}" title="Open Tactical Belt (${readyCount}/${maxSlots} consumables ready)" onclick="toggleBeltTray()" ${!can||B.potion||mode===4?'disabled':''}>
+        <button id="beltTrigger" class="skillkey potkey belt-trigger${beltOpen?' open':''}" title="Open Tactical Belt (${readyCount}/${maxSlots} consumables ready)" onclick="toggleBeltTray()" ${!can||B.potion||mode===4||mode===14?'disabled':''}>
           <span class="medallion">${(typeof hasAtlasIcon==='function'&&hasAtlasIcon('ui_bag'))?atlasIcon('ui_bag',48):(firstC?atlasIcon(firstC.id,48):'🧪')}</span>
           <span class="sk-ring" aria-hidden="true"></span>
           <sup>▲</sup>
@@ -1780,10 +1781,10 @@ function atlasLaunchBattle(m,s,risk=false,sure=false){
    if(typeof terrain==='function')terrain()
   }
   // Step 3: Hold briefly so player reads the biome node trail, then dissolve into live battle
-  setTimeout(()=>{
+  setTimeout(()=>artReady(()=>{
    veil.classList.add('out')
    setTimeout(()=>{veil.remove();ATLAS.launching=false},660)
-  },940)
+  }),940)
  },360)
 }
 // Seamless Parchment Cross-Dissolve Return Transition (Battle -> World Atlas)
