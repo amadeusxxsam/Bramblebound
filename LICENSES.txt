@@ -190,3 +190,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 https://opengameart.org/content/free-pixel-effects-pack
 Creative Commons Zero 1.0 (public domain dedication)
 https://creativecommons.org/publicdomain/zero/1.0/
+
+Riffscar (fonts/riffscar.regular.otf) - Letterara Studio, letterarastudio.com
+Used for the numbers and words over the battlefield. This copy is the demo: PERSONAL USE ONLY.
+Buy the commercial licence before the game is released or earns money.

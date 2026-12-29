@@ -22,7 +22,7 @@
   ['wpn_x3_ringmort','Ringmaster’s Mortar',4,'mortar',3,{pctAtk:11,cd:20},'wide_splash','30% bigger blast and deeper craters, +11% Attack, +20% Crit damage'],
   ['wpn_x4_finale','Grand Finale Launcher',4,'clockwork',4,{cc:10,cd:26},'fourth_triple','Every fourth normal shot fires three, +10% Crit, +26% Crit damage'],
   ['wpn_x2_grave','Gravepit Scythe',5,'vinescythe',2,{pctAtk:7,cc:3},'wither_hit','Hits wither the foe: less defense and healing, +7% Attack, +3% Crit'],
-  ['wpn_x3_fallen','Fallen Champion’s Lantern',5,'lantern',3,{pctMinion:26,sta:18},'minion_kill','After every kill your minions hit 15% harder, +26% Minion power, +18 Stamina'],
+  ['wpn_x3_fallen','Fallen Champion’s Lantern',5,'lantern',3,{pctMinion:26,sta:18},'minion_kill','After every kill your minions hit 15% harder, up to 5 times a wave, +26% Minion power, +18 Stamina'],
   ['wpn_x4_oath','Oathbreaker Hex Staff',5,'hexstaff',4,{pctAtk:14,sta:24},'rage_steal','Hits take 8 rage from the foe and give you half of it, +14% Attack, +24 Stamina']
  ]
  put('sheet_arena_weapons.png',6,3,W.map(w=>w[0]))

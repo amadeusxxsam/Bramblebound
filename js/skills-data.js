@@ -202,7 +202,7 @@ const SKILLS = [
   // Branch B: Precision Tech
   mkSkill(4, 6,  'Burst Rifle',      'shot',     'aim',    20, 2, 4,  'Rapid 3-round linear burst with low gravity drop and bonus crit chance.', { legacy: 4 }),
   mkSkill(4, 7,  'Piercing Laser',   'targeted', 'line',   26, 2, 6,  'Aimable 2D rail-laser piercing shields, lined-up foes, and props. Higher ranks extend beam reach.', { legacy: 6 }),
-  mkSkill(4, 8,  'Overclock',        'passive',  'self',   0,  0, 8,  'Passive: Every hit in a row adds 5% damage. At full power, your skills come back a turn sooner.'),
+  mkSkill(4, 8,  'Overclock',        'passive',  'self',   0,  0, 8,  'Passive: Every hit in a row adds 5% damage, up to 5 times. At full power, your skills come back a turn sooner. Starts again with every wave.'),
   mkSkill(4, 9,  'Auto-Turret',      'targeted', 'ground', 28, 3, 18, 'Sets up a clockwork turret (max 1) that fires at foes in range for 3 turns. Higher ranks reach further.', { legacy: 18 }),
   mkSkill(4, 10, 'EMP Pulse',        'targeted', 'ground', 30, 3, 9,  'Strips enemy shields, drains enemy Rage, and adds +1 turn to their cooldowns.', { legacy: 9 }),
   mkSkill(4, 11, 'Orbital Solar Beam','ultimate','ground', 0,  5, 20, 'Ultimate (100 Rage): Giant sky-to-ground laser dealing heavy true damage and carving a deep trench.', { legacy: 23 }),
@@ -211,12 +211,12 @@ const SKILLS = [
   // Branch A: Soulreaper
   mkSkill(5, 0,  'Shadow Bolt',      'shot',     'aim',    20, 2, 17, 'Cursed orb dealing dark damage and applying Wither (-def/-heal for 2 turns).', { legacy: 17 }),
   mkSkill(5, 1,  'Soul Siphon',      'targeted', 'foe',    24, 2, 16, 'Drains HP from a foe within range, healing you and granting Rage. Higher ranks expand reach.', { legacy: 16 }),
-  mkSkill(5, 2,  "Reaper's Tally",   'passive',  'self',   0,  0, 29, 'Passive: Every enemy you defeat makes your Attack stronger until the battle ends.'),
+  mkSkill(5, 2,  "Reaper's Tally",   'passive',  'self',   0,  0, 29, 'Passive: Every enemy you defeat makes your Attack stronger, up to 5 times. Starts again with every wave.'),
   mkSkill(5, 3,  'Plague Cloud',     'targeted', 'ground', 28, 3, 17, 'Lingering dark miasma for 3 turns that poisons and delays foes inside.', { legacy: 17 }),
   mkSkill(5, 4,  'Hex of Frailty',   'targeted', 'foe',    26, 3, 14, 'Curses a foe: its shield breaks and every hit hurts it more.', { legacy: 17 }),
   mkSkill(5, 5,  'Death Sentence',   'ultimate', 'foe',    0,  6, 29, 'Ultimate (100 Rage): Ends a weakened foe at once. Bosses take massive damage, and fall when little health is left.', { legacy: 5 }),
   // Branch B: Dominion
-  mkSkill(5, 6,  'Raise Husk',       'instant',  'self',   22, 2, 18, 'Summons a skeletal beetle minion (max 2-3) that fights on its own turns.', { legacy: 18 }),
+  mkSkill(5, 6,  'Raise Husk',       'instant',  'self',   22, 2, 18, 'Raises a bone beetle for 4 turns: horn up close, soul breath from afar. Rank 3 raises the Horned Husk, whose horn throws foes back, rank 5 the Dread Husk, whose horn also withers.', { legacy: 18 }),
   mkSkill(5, 7,  'Bone Ward',        'instant',  'self',   22, 2, 11, 'Wraps you and your minions in bone armor that reflects incoming damage.', { legacy: 11 }),
   mkSkill(5, 8,  'Dark Pact',        'passive',  'self',   0,  0, 27, 'Passive: Boosts minion HP/damage; minions explode in dark splash damage when killed.'),
   mkSkill(5, 9,  'Mind Control',     'targeted', 'foe',    30, 3, 9,  'Forces an enemy to fire at their own ally next turn (or self-misfire & lose Rage in 1v1).', { legacy: 9 }),

@@ -109,7 +109,7 @@ function spectacle6(u,t){
  }
  if(B.state==='flight')for(let p of B.shots)if(p.age>=0&&p.rawId!==15&&p.rawId!==60&&p.rawId!==31){
  c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(p.vy,p.vx))
- for(let j of [-1,1]){c.beginPath();c.moveTo(5,0);c.quadraticCurveTo(-22,32*j*sin(t*15),-87,j*6);c.strokeStyle='#fff9caaa';c.lineWidth=2.5;c.stroke()}
+ for(let j of [-1,1]){c.beginPath();c.moveTo(5,0);c.quadraticCurveTo(-22,32*j*sin(t*15),-87,j*6);c.strokeStyle=(p._c||'#fff9ca')+'99';c.lineWidth=2.5;c.stroke()}
  c.restore()
  }
  for(let a of B.fx)if(a.boom){

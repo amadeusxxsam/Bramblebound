@@ -123,29 +123,18 @@ const BIOME4_STAGES=[
  [55,51],   // Stage 51: Cryptweaver Spider + Cursed Mint-Totem
  [46]       // Stage 52 (Boss): Hexcoil Warden
 ]
+// Does this stage of the map bring two foes?
+function stagePair(s){const t=BOOK_BIOMES()[Math.floor(s/13)];return t?t[s%13].length>1:s%13===5||s%13===9}
 function creatureAt(s,idx,wave,boss){
  if(runOn())return 21 // arena runs name their foes themselves (B.nextType); this is the stand-in a summoner's helper starts from
- if(!mode&&s>=0&&s<13){
-  if(boss)return 4
-  let row=BIOME1_STAGES[s]||[0]
+ // A biome with a stage table only ever shows its own creatures, in every mode. The Storm Trial used to skip this and bring the old ones.
+ const b=Math.floor(s/13),table=BOOK_BIOMES()[b]
+ if(table){
+  if(boss)return table[12][0]
+  const row=table[Math.min(s%13,mode?11:12)]
   return row[Math.max(0,idx-1)%row.length]
  }
- if(!mode&&s>=13&&s<26){
-  if(boss)return 22
-  let row=BIOME2_STAGES[s-13]||[23]
-  return row[Math.max(0,idx-1)%row.length]
- }
- if(!mode&&s>=26&&s<39){
-  if(boss)return 34
-  let row=BIOME3_STAGES[s-26]||[35]
-  return row[Math.max(0,idx-1)%row.length]
- }
- if(!mode&&s>=39&&s<52){
-  if(boss)return 46
-  let row=BIOME4_STAGES[s-39]||[47]
-  return row[Math.max(0,idx-1)%row.length]
- }
- if(boss)return [4,5,12,13][(Math.floor(s/5)+(mode===5?2:mode===6?3:0))%4]
+ // no table yet (biomes 5 to 8): the old creatures stand in if(boss)return [4,5,12,13][(Math.floor(s/5)+(mode===5?2:mode===6?3:0))%4]
  if(mode&&mode!==7||s>=5)return [6,7,8,9,10,11,0,1,2,3][(s+idx-1+wave-1+(mode?mode:5))%10]
  return (s+(mode===3?wave-1:idx-1)+Math.floor(s/5))%4
 }

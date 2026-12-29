@@ -31,7 +31,7 @@ function shotPush(u,v,p,x0,pit0,crit){
  if(Math.abs(v.x-x0)<12||pit0||!shotPit(v.x))return
  const coins=B.local||B.training||v._fell?0:12+Math.floor(stage/2);v._fell=true
  label(v,B.fluid?B.fluid.type==='lava'?'Into the lava!':'Into the water!':'Into the pit!','#ffb86b',true);chime('terrain');if(S.fx)spawnDebris(v.x,floorAt(v.x),12,1)
- if(coins){S.g+=coins;B.fx.push({x:v.x,y:v.y-60,vx:0,vy:-60,msg:`+${coins} gold`,col:'#ffe28a',life:1.5,size:22})}
+ if(coins){S.g+=coins;popWord(v,`+${coins} gold`,'#ffe28a',{item:'ui_gold_coin'})}
  const fall=Math.max(4,Math.round(v.max*SHOT.fall));if(!B.local)B.dealt+=Math.min(v.hp,fall);damage(v,fall,u)
 }
 // The turn is over: the streak grows or ends

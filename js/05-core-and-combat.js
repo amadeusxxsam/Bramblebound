@@ -22,7 +22,7 @@ let sceneK=1,sceneCap=2,sceneLag=.016
  if(sb&&sb.set)Object.defineProperty(ctx,'shadowBlur',{configurable:true,get(){return sb.get.call(this)/sceneK},set(v){sb.set.call(this,v*sceneK)}})
 }
 function fit(){
- const z=Math.min(innerWidth/1280,innerHeight/720),k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,1,sceneCap),cv=ctx.canvas
+ const z=Math.min(innerWidth/1280,innerHeight/720),k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,1,S.gfx===2?1:S.gfx===1?2:sceneCap),cv=ctx.canvas
  G.style.transform='translate(-50%,-50%) scale('+z+')'
  if(k!==sceneK||!cv.style.width){sceneK=k;cv.style.width='1280px';cv.style.height='720px';cv.width=1280*k;cv.height=720*k;ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'}
 }
@@ -46,7 +46,9 @@ function home(){
 function settings(){
  page='settings';modal('Settings',`<div class=stack>${[ ['Turn timer','clock',[15,30,45,60,0],['15 s','30 s','45 s','60 s','∞']],['Village lighting','theme',[0,1,2],'Local time|Day|Night'.split('|')],['NPC difficulty','ai',[0,1,2],'Easy|Normal|Hard'.split('|')]].map(([name,k,values,labels])=>`<div class=row>${name}<select onchange="S.${k}=+this.value;save()">${values.map((v,i)=>`<option value=${v} ${S[k]==v?'selected':''}>${labels[i]}</option>`).join('')}</select></div>`).join('')}
  <div class=row>${'Sounds'}<input type=checkbox style="width:26px;height:26px" ${S.volume?'checked':''} onchange="S.volume=this.checked;play6(false);save()"></div>
- <div class=row>${'Cinematic effects'}<input type=checkbox style="width:26px;height:26px" ${S.fx?'checked':''} onchange="S.fx=this.checked"></div>
+ <div class=row>${'Cinematic effects'}<input type=checkbox style="width:26px;height:26px" ${S.fx?'checked':''} onchange="S.fx=this.checked;save()"></div>
+ <div class=row>Picture quality<select onchange="S.gfx=+this.value;sceneCap=2;sceneK=0;fit();save()">${['Automatic','Always sharp','Fastest'].map((n,i)=>`<option value=${i} ${(S.gfx||0)==i?'selected':''}>${n}</option>`).join('')}</select></div>
+ <div class=row>Show frames per second<input type=checkbox style="width:26px;height:26px" ${S.showFps?'checked':''} onchange="S.showFps=this.checked;save()"></div>
  <div class=row>Open every stage (test switch)<input type=checkbox style="width:26px;height:26px" ${S.testMap?'checked':''} onchange="S.testMap=this.checked;save()"></div>
  <div class=row>Music · built in ${['Where the Lanterns Glow','The Beetle’s Gambit'].map((s,i)=>`<label class=music6>${s}<input type=file accept="audio/*" onchange="song6(${i},this.files[0])"></label>`).join('')}</div>
  <div class="flex center">${btn('Effects','gallery8()','sm')}${btn('How to play','help()')}${btn('Export save','backup()')}${btn('Import save',"document.getElementById('file').click()")}<input hidden id=file type=file accept=".json" onchange="restore(this.files[0])"></div>
@@ -59,7 +61,23 @@ async function restore(file){if(!file)return;try{
  if(!Array.isArray(v.eq)||v.eq.length!==12||!Array.isArray(v.bag)||!Array.isArray(v.load)||v.load.length>6||!/^[\p{L}\d _-]{1,14}$/u.test(v.name)||/[<>&"']/g.test(v.name))throw Error()
  gameConfirm('Import Save','Replace your current progress with this save file?',()=>{S=v;save();home()},'Replace Save',true)
 }catch{toast('Invalid save')}}
-function help(back='settings()'){modal('Field guide',`<div class=stack>${'Drag toward the target to set angle and power, then release to fire. Or adjust both sliders and tap Fire.|Use ↑ ↓ for angle, A/D to move and Space to charge. Release Space to fire. The dotted arc only shows the beginning.|Wind bends your shot. Rain slows it. Craters change the ground. In the arena, falling off the map eliminates you.|Keys 5–9 select field arts. Click terrain to cast or press Enter for automatic aim. Dash follows your facing direction. Movement and abilities share stamina. Fill the gold rage meter for your ultimate. Without an ultimate, a full meter makes your next normal shot hit 60% harder.|Every stage on the map costs one energy. You hold up to 5, one comes back every 5 minutes, and each new level gives 3. The arena costs none.|Agility and action cost decide who moves next. The turn bar forecasts upcoming actions. Stamina costs and delays change it. V switches views. Hold Q to scout. Esc pauses.|BATTLEFIELD PROP HARVESTING: Destroying battlefield props (logs, mushrooms, dew flowers, lanterns, brambles) harvests 2–6 materials. Precision direct hits yield Clean Harvests (intact herbs/glass/wood), heavy blasts yield more raw ore/timber, and Elemental hits (Fire/Frost/Poison) extract rare byproducts like Cinder Charcoal, Rime Dew, and Venom Sap. Harvested prop loot is kept only if you win; if you fall and replay, props respawn intact. Equip Forager/Scavenger gear to boost yield & rare drop luck!|REFINING & CATALYSTS: Invest SP in the Forge’s 4 Refining Skills (Metallurgy, Tailoring, Alchemy, Arcane) to unlock higher Refined Intermediates. Gear enhancement requires tier stones (Whetstone +1–4, Sunstone +5–8, Astral Core +9–12) plus Gold; Socket Gemstones unlock later on the World Map.'.split('|').map(n=>'<p>'+n+'</p>').join('')}</div>`,true,back)}
+function help(back='settings()'){
+ const part=(h,list)=>`<h3 class=guide-h>${h}</h3>${list.map(n=>'<p>'+n+'</p>').join('')}`
+ modal('Field guide',`<div class="stack guide">${part('Shooting',[
+  'Drag on the field to aim and set the power, and let go to fire. The dial and the FIRE button do the same.',
+  'On a keyboard: ↑ ↓ change the angle, A D walk, hold Space to charge and let go to fire, Enter fires as you aim.',
+  'The dotted line only shows the start of the flight. Wind bends your shot, rain slows it, craters change the ground.'])}
+ ${part('Skills, Rage and potions',[
+  'Keys 1 to 6 choose a skill. For a skill aimed at a spot, click the field.',
+  'A full Rage meter powers your ultimate. With no ultimate equipped, it makes your next normal shot hit much harder.',
+  'Walking and skills use stamina. A potion from your belt can be drunk once a turn. Carry healing before a boss.'])}
+ ${part('Turns and the road',[
+  'Agility and what you spend decide who moves next: the turn bar shows the order. V changes the view, Q looks around, M changes the small map, Esc pauses.',
+  'Every stage on the map costs one energy. You hold up to 5, one comes back every 5 minutes, and each new level gives 3. The arena costs none.',
+  'Later biomes are made for better gear. If a stage is too hard, forge your gear, farm the arena or an earlier stage, and come back.'])}
+ ${part('Harvest and forge',[
+  'Break logs, mushrooms, dew flowers, lanterns and brambles for materials. You keep them only if you win.',
+  'The Forge’s four refining skills unlock better materials. Enhancing needs stones and gold: Whetstone to +4, Sunstone to +8, Astral Core to +12.'])}</div>`,true,back)}
 function need(){return Math.round(160+55*(S.lv-1)+12*Math.pow(S.lv-1,1.35))}
 // What a stage on the map teaches. The first win pays far more, most of all on elite and boss stages. A replay stays below
 // a third of a level: each new level gives 3 energy back, so richer replays would never run out of energy.
@@ -336,10 +354,21 @@ function toggleSkill(i,j){
 const worlds=()=>'Bramblewood|Sporefen Marshes|Ambersteppe Cliffs|Wildmint Ruins|Frostbell Highlands|Coral Tide Isles|Ember Basalt Hollow|Astral Crown'.split('|')
 function mapOpen(w){globe(w)}
 
+// the frame counter asked for in Settings, refreshed twice a second
+let fpsN=0,fpsT=0
+function fpsTick(d){
+ let el=$('fpsBadge')
+ if(!S.showFps){el?.remove();return}
+ if(!el){el=document.createElement('div');el.id='fpsBadge';G.appendChild(el)}
+ if(!(d>0&&d<1))return
+ fpsN++;fpsT+=d
+ if(fpsT>=.5){el.textContent=Math.round(fpsN/fpsT)+' FPS';fpsN=fpsT=0}
+}
 function frame(now){
  requestAnimationFrame(frame)
  tick6();let rawDt=(now-prev)/1000;let dt=(Number.isFinite(rawDt)&&rawDt>0)?Math.min(.05,rawDt):0.016;prev=now;time+=dt
- if(B&&!M.firstChild&&rawDt>0&&rawDt<.2){sceneLag+=(rawDt-sceneLag)*.02;if(sceneLag>.036&&sceneK>1){sceneCap=Math.max(1,sceneK-.5);sceneLag=.016;fit()}}
+ fpsTick(rawDt);
+ if(!S.gfx&&B&&!M.firstChild&&rawDt>0&&rawDt<.2){sceneLag+=(rawDt-sceneLag)*.02;if(sceneLag>.036&&sceneK>1){sceneCap=Math.max(1,sceneK-.5);sceneLag=.016;fit()}}
  if(!M.firstChild){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,1280,720)}
  if(B){if(!M.firstChild){try{step(dt);if(B){tracking(dt);paint()}}catch(err){console.error('[Bramblebound frame]',err);for(let _k=0;_k<8;_k++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}}if(B?.state==="end")celebrate(time)}
  else if(!M.firstChild){
@@ -425,8 +454,8 @@ function start(m,s,rule=0){starWheelGone();duoOff();G.querySelector('.path-badge
  const sx0=safeSpawnX(Math.round(arenaW*0.08),76,Math.round(arenaW*0.36))
  B.units=[unit(0,sx0,0,false)]
  if(m===5)B.units.push(unit(1,safeSpawnX(Math.round(arenaW*0.20),140,Math.round(arenaW*0.44)),0,false))
- // Biomes 2 to 4 name their pairs in their stage tables, so every two-foe row brings both of them
- const pair=!m&&s>=13&&s<52?((s<26?BIOME2_STAGES[s-13]:s<39?BIOME3_STAGES[s-26]:BIOME4_STAGES[s-39])||[]).length>1:!m&&(s%13===5||s%13===9||(world===0&&(subIdx===7||subIdx===10||subIdx===11)))
+ // The stage tables name the pairs
+ const pair=!m&&stagePair(s)
  B.pair=pair
  if(m===2||pair)B.units.push(unit(1,safeSpawnX(Math.round(arenaW*0.58),Math.round(arenaW*0.40),Math.round(arenaW*0.76)),1,true))
  if(m===2)B.units.push(unit(2,safeSpawnX(Math.round(arenaW*0.32),Math.round(arenaW*0.22),Math.round(arenaW*0.52)),2,true))
@@ -455,7 +484,7 @@ function start(m,s,rule=0){starWheelGone();duoOff();G.querySelector('.path-badge
 function newTurn(){
  for(const v of B.units)if(v._ult){v._ult=false;v.rage=0}
  B.turn++;let nxt=mode===12&&(B.turn===1?B.units[1]:alive().find(a=>a!==actor()))||alive().sort((a,b)=>a.at-b.at)[0];B.index=Math.max(0,B.units.indexOf(nxt))
- let u=actor();duoOn(u);if(u.poison>0){
+ let u=actor();u._slow=0;duoOn(u);if(u.poison>0){
  if(u.scorch){
   if(typeof spawnSmoke==='function')for(let k=0;k<5;k++)spawnSmoke(u.x+(rand()-.5)*46,u.y-42-rand()*26,(rand()-.5)*35,-36-rand()*38,14+rand()*8,k%2?'rgba(255,132,36,0.42)':'rgba(46,24,18,0.46)',0.78,1.9)
   if(typeof spawnSparks==='function')spawnSparks(u.x,u.y-52,'#ffae42',14,240)
@@ -465,7 +494,7 @@ function newTurn(){
   if(typeof spawnSparks==='function')spawnSparks(u.x,u.y-54,'#8eff82',12,210)
   B.fx.push({ring:82,life:0.36,max:0.36,x:u.x,y:u.y-54,col:'#78f084',vx:0,vy:0})
  }
- u.poison--;damage(u,u.dot||6);if(checkEnd())return;if(u.hp<=0)return newTurn()
+ u.poison--;damage(u,u.dot||6,null,{kind:u.scorch?'burn':'poison'});if(checkEnd())return;if(u.hp<=0)return newTurn()
 }
  if(onTurnStartDrop2(u)){if(checkEnd())return;if(u.hp<=0)return newTurn();return}
  if(typeof onBiome1TurnStart==='function'){onBiome1TurnStart(u);if(checkEnd())return;if(u.hp<=0)return newTurn()}
@@ -526,23 +555,25 @@ function controls(){
    dialPad.onwheel=ev=>{ev.preventDefault();if(!ready())return;u.angle=clamp(u.angle+(ev.deltaY<0?2:-2),5,85)}
   }
   let el=$('arena')
-  el.onpointerdown=e=>{if(!ready())return;if(move7(B.chosen)>=0||isTargetedSkill(B.chosen)){
+  el.onpointerdown=e=>{if(!ready()||e.button>0)return;if(move7(B.chosen)>=0||isTargetedSkill(B.chosen)){
+    if(overHero(u,...aimSpot(e,el)))return aimCancel()
     let r=el.getBoundingClientRect();
     let wx=clamp(B.pan+((e.clientX-r.left)*1280/r.width-640)/B.zoom,18,worldW()-18);
     let wy=(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom;
     B.markY=wy;aim7(u,wx);launch();return
    }
-   el.setPointerCapture(e.pointerId);B.drag=[e.clientX,e.clientY]}
+   el.setPointerCapture(e.pointerId);B.aimWas=aimKeep(u);B.aimOff=false;B.drag=[e.clientX,e.clientY]}
   el.onpointermove=e=>{if(!ready())return;
    if(isTargetedSkill(B.chosen)&&!B.drag){
     let r=el.getBoundingClientRect();
     B.hoverX=clamp(B.pan+((e.clientX-r.left)*1280/r.width-640)/B.zoom,18,worldW()-18);
-    B.hoverY=(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom;
+    B.hoverY=(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom;B.aimOff=e.pointerType!=='touch'&&overHero(u,...aimSpot(e,el))
     return
    }
-   if(!B.drag)return;let dx=e.clientX-B.drag[0],dy=B.drag[1]-e.clientY,r=Math.hypot(dx,dy)*1280/G.getBoundingClientRect().width;if(r<12)return
+   if(!B.drag)return;let dx=e.clientX-B.drag[0],dy=B.drag[1]-e.clientY,r=Math.hypot(dx,dy)*1280/G.getBoundingClientRect().width;if(!B.drag[2]&&r<12)return
+   const off=B.drag[2]&&r<AIM_BACK||r>=AIM_BACK&&overHero(u,...aimSpot(e,el))&&(B.drag[3]||!overHero(u,...aimSpot({clientX:B.drag[0],clientY:B.drag[1]},el)));if(off!==B.aimOff){B.aimOff=off;if(off)chime('tick')}if(off)return;if(!overHero(u,...aimSpot(e,el)))B.drag[3]=1
    u.dir=dx<0?-1:1;u.angle=clamp(Math.round(Math.atan2(dy,Math.abs(dx))*180/Math.PI),5,85);u.power=clamp(Math.round(r/2.6),10,100);B.drag[2]=1}
-  el.onpointerup=()=>{if(B?.drag?.[2])launch();if(B)B.drag=null};el.onpointercancel=()=>{if(B)B.drag=null}
+  el.onpointerup=()=>{if(B?.drag&&B.aimOff){aimCancel();return}if(B?.drag?.[2])launch();if(B)B.drag=null};el.onpointercancel=()=>{if(B){B.drag=null;B.aimOff=false}}
  }
  let mm=$('minimap')
  if(mm){
@@ -585,14 +616,21 @@ function useBeltSlot(slotIdx){
  save();controls()
 }
 // === PAUSE === Left: how the fight stands. Right: go on, sound and effects, the controls, and the one way out that fits this kind of fight.
-const PZ_KEYS=[['Drag on the field','Aim and set the power, let go to fire'],['↑ ↓','Change the angle'],['A D','Walk'],['Space','Hold to charge, let go to fire'],['Enter','Fire as you aim'],['1 to 6','Choose a skill'],['Q','Look around'],['V','Change the view'],['M','Change the map'],['Esc','Pause and go on']]
+const PZ_KEYS=[['Drag on the field','Aim and set the power, let go to fire'],['Back onto your hero','Let go there to cancel and aim again'],['↑ ↓','Change the angle'],['A D','Walk'],['Space','Hold to charge, let go to fire'],['Enter','Fire as you aim'],['1 to 6','Choose a skill'],['Q','Look around'],['V','Change the view'],['M','Change the map'],['Esc','Cancel the aim, or pause']]
 // [button, what it costs, icon, what happens]
 function pzOuts(){
  if(B.run)return [[B.run.path?'Leave the path':'End the run',B.run.path?'The pot breaks and only one random prize stays with you.':'You keep everything you have won.','ui_prize_pot',()=>B.run.path?pathLeave():runEnd()]]
  if(duelOn())return [['Give up','This counts as a defeat.','ui_broken_crack',()=>duelEnd(false)]]
  if(B.training)return [['Leave the training','Nothing was used up.','ui_mode_training',()=>trainEnd()]]
  const cost=!mode?'You leave without a prize, and the energy is gone.':'The fight ends without a winner.'
- return [...(!mode||mode===7?[['World map',cost,'ui_map',()=>{endTrial();returnToAtlas()}]]:[['Back to the arena',cost,'ui_arena',()=>{endTrial();arena()}]]),['Village',cost,'ui_market',()=>{endTrial();home()}]]
+ const again=(!mode||mode===7)&&!B.risk?[['Restart stage','The stage begins again from the first turn. It costs 1 energy, you have '+energyNow().n+'.','ui_energy',stageAgain]]:[]
+ return [...again,...(!mode||mode===7?[['World map',cost,'ui_map',()=>{endTrial();returnToAtlas()}]]:[['Back to the arena',cost,'ui_arena',()=>{endTrial();arena()}]]),['Village',cost,'ui_market',()=>{endTrial();home()}]]
+}
+// The same stage once more. What the day had given to this battle (the Clover Draught, a blessing of the crossroads) stays with it.
+function stageAgain(){
+ if(energyNow().n<1)return energyEmpty()
+ const old=B,m=mode,s=stage;endTrial();atlasLaunchBattle(m,s,false,true);if(!ATLAS.launching)return
+ old.hitstop=9;if(old.clover)S.clover=1;if(old.boon)S.boon=old.boon
 }
 function pzGo(i){const o=pzOuts()[i];M.innerHTML='';o[3]()}
 function togglePauseOpt(k){
@@ -602,12 +640,12 @@ function togglePauseOpt(k){
 }
 function pause(view=''){
  if(!B||B.state==='end')return
- B.charge=false;B.drag=null
+ B.charge=false;B.drag=null;B.aimOff=false
  const bIdx=clamp(B.biomeIdx??world??0,0,7)
  const run=!!B.run,stageSub=run?runLabel():duelOn()?duelLabel():B.training?'Training':mode?'Arena':(worlds()[world]||'Bramblebound')+' · Stage '+(stage+1)+' · Turn '+(B.turns||1)
  const h=B.units[0],foes=B.units.filter(u=>u.team!==0&&u.hp>0&&u.type!==DUMMY),outs=pzOuts(),out=view.startsWith('out:')?outs[+view.slice(4)]:null
  const fact=(ic,l,v)=>`<li>${_fIco(ic,40)}<span>${l}</span><b>${v}</b></li>`,sw=(k,l,s,on)=>`<button class="plain pz-switch ${on?'on':''}" role="switch" aria-checked="${on}" onclick="togglePauseOpt('${k}')"><span><b>${l}</b><small>${s}</small></span><i></i></button>`
- const place=run?[B.run.path?'The Thornpath':mode===9?'Time Attack':'Waves',runLabel()]:duelOn()?[duelLabel(),mode===12?'Face yourself':B.units[1].name]:B.training?['Training','Straw dummies']:mode?['Arena','Two players']:[worlds()[world]||'Bramblebound','Stage '+(stage%13+1)]
+ const place=run?[B.run.path?'The Thornpath':mode===9?'Time Attack':'Waves',runLabel()]:duelOn()?[duelLabel(),mode===12?'Face yourself':B.units[1].name]:B.training?['Training','Straw dummies']:mode?['Arena','Two players']:[worlds()[world]||'Bramblebound','Stage '+(stage+1)]
  const side=view==='keys'?`<h3>Controls</h3><dl class="pz-keys">${PZ_KEYS.map(([k,d])=>`<dt>${k}</dt><dd>${d}</dd>`).join('')}</dl><button class="fg-btn plain big" onclick="chime('page');pause()">Back</button>`
   :out?`<div class="pz-ask">${_fIco(out[2],92)}<h3>${out[0]}?</h3><p>${out[1]}</p></div><div class="pz-two"><button class="fg-btn plain big" onclick="chime('page');pause()">Stay</button><button class="fg-btn pz-red big" onclick="pzGo(${view.slice(4)})">${out[0]}</button></div>`
   :`<button class="fg-btn ember big pz-go" onclick="chime('page');M.innerHTML=''">Go on<kbd>Esc</kbd></button>
@@ -620,10 +658,10 @@ function pause(view=''){
   <div class="pz-right">${side}</div></section>`
 }
 onkeydown=e=>{
- if(e.key==='Escape'){if(B){if(B.state==='end')return;if(M.firstChild)M.innerHTML='';else pause()}else home();return}
+ if(e.key==='Escape'){if(B){if(B.state==='end')return;if(M.firstChild)M.innerHTML='';else if(!aimBusy()||!aimCancel())pause()}else home();return}
  if(!ready())return
  let k=e.key.toLowerCase();if(k.startsWith('arrow')||k===' ')e.preventDefault();keys[k]=1
- if(e.repeat)return;if(k==='v'){lens=!lens;controls();return}if(k==='m'){if(typeof toggleRadarMode==='function')toggleRadarMode();return}if(k===' '){B.charge=true;actor().power=10}
+ if(e.repeat)return;if(k==='v'){lens=!lens;controls();return}if(k==='m'){if(typeof toggleRadarMode==='function')toggleRadarMode();return}if(k===' '){B.aimWas=aimKeep(actor());B.charge=true;actor().power=10}
  if(k==='enter'){e.preventDefault();launch()}
  if(k>='1'&&k<='6'&&S.load[+k-1]!==undefined){let i=S.load[+k-1],sk=skillById(i),u=actor();if(!(u.cd[i]>0)&&(sk?.rage?u.rage>=sk.rage:u.sp>=costSkill(i)))choose(i)}
 }
@@ -799,15 +837,6 @@ function triggerHitstop(ms=50){
  if(!B||!S.fx)return
  B.hitstop=Math.max(B.hitstop||0,clamp(ms,24,85)/1000)
 }
-function label(v,msg,col,isCrit=false){
- let lx=v.x,ly=v.y-v.size*285*heroGrow(v),near=0
- for(let a of B.fx){
-  if(!a.msg)continue
-  if(Math.abs(a.x-lx)<118&&Math.abs(a.y-ly)<34){ly-=32;near++}
- }
- if(near>=2)lx+=(near%2?1:-1)*18
- B.fx.push({x:lx,y:ly,vx:0,vy:isCrit?-94:-82,msg,col,life:isCrit?1.24:1.12,size:isCrit?36:30})
-}
 function damage(v,d,attacker,opts=null){
  if((duelOn()||mode===4)&&!opts?.isReflect)d*=duelHeat()
  if(attacker===B.units[0]&&v!==attacker&&pathCard('might'))d*=1.3
@@ -826,13 +855,9 @@ function damage(v,d,attacker,opts=null){
  if(!v.npc&&d>=v.hp&&v.hp>1&&!v.lastStand&&equipPassives(kitOf(v).eq).actives.has('last_stand')){v.lastStand=true;d=v.hp-1;label(v,'Not yet!','#ff9a3a',true)} // Phoenix Seed Rod
  const hpWas=v.hp
  v.hp=Math.max(0,v.hp-d);if(B.big)bigWound(v,d+soak);if(v.npc&&actor()===B.units[0])B.farHit=Math.max(B.farHit||0,Math.abs(v.x-B.units[0].x));v.hit=1;v.hitPose=isCrit?0.78:0.68;v.hitFlash=isCrit?0.13:0.095;v.rage=Math.min(100,v.rage+(v.npc?14:kitHas(v,2)?RAGE.hurt*2:RAGE.hurt))
- if(isCrit){
-  label(v,'✦ −'+d,'#ffe46b',true)
-  triggerHitstop(52)
-  chime('crit')
- }else{
-  label(v,'−'+d,'#fff1ae',false)
- }
+ if(soak>0)popNum(v,'shield',soak,opts?.from||attacker)
+ if(d>0)popNum(v,isCrit?'crit':opts?.kind||'hit',d>v.max+900?v.max:d,opts?.from||attacker)
+ if(isCrit){triggerHitstop(52);chime('crit')}
  if(human(v)&&(d+soak)>0&&Array.isArray(S.eq)){
   const _armSlots=[1,2,3,4,5,6,7].filter(sl=>S.eq[sl]>=10000)
   if(_armSlots.length)recordItemWear(_armSlots[Math.floor(rand()*_armSlots.length)],1)
@@ -864,7 +889,7 @@ function damage(v,d,attacker,opts=null){
 }
 function heal(u,n){if(u.wither>0||!u.npc&&pathCard('thin'))n=Math.max(1,Math.round(n*.5));
  if(!u.npc){const a=equipPassives(kitOf(u).eq).actives;if(a.has('mercy')&&u.hp<u.max*.3)n=Math.round(n*1.4);if(a.has('heal_shield'))u.shield=(u.shield||0)+Math.round(n*.2)}
-emit8(20,u.x,u.y-62,215,.9);u.hp=Math.min(u.max,u.hp+n);label(u,'+'+n,'#7fff99')}
+emit8(20,u.x,u.y-62,215,.9);u.hp=Math.min(u.max,u.hp+n);popNum(u,'heal',Math.round(n))}
 function checkUnitHit(v,px,py){
  if(v.hp<=0)return false
  if(typeof hitEnemyAlpha==='function'){
@@ -922,10 +947,9 @@ function blast(p){
     const drops=rollPropHarvest(pr.type,_method,_hb)
     const pDef=PROP_HARVEST_TABLES[pr.type]
     burst(pr.x,pr.y-16,pDef?.accent||'#ffe28a',16)
-    drops.forEach((dr,di)=>{
+    lootBurst(pr,drops)
+    drops.forEach(dr=>{
      B.propLoot[dr.id]=(B.propLoot[dr.id]||0)+dr.qty
-     const mRec=MAT_BY_ID[dr.id]
-     B.fx.push({x:pr.x+(di%2?-18:18),y:pr.y-36-di*26,vx:0,vy:-68,msg:`${mRec?.glyph||'◆'} +${dr.qty} ${mRec?.name||dr.id}`,col:mRec?.col||'#ffe885',life:1.55,size:24})
     })
    }
   }
@@ -980,7 +1004,7 @@ function blast(p){
  const _wAct=(!u.npc&&_uEp)?_uEp.actives:null
  if((_wAct&&(_wAct.has('poison')||_wAct.has('poison_wither')||_wAct.has('eclipse_drain')||(crit&&_wAct.has('poison_quiver'))))||i===17||[5,23,29].includes(i)||p.rawId===12){v.scorch=p.rawId===12;v.poison=i===17?3:2;v.dot=Math.ceil(effectiveAtk(u)*.3)}
  if(_wAct&&(_wAct.has('wither_hit')||_wAct.has('poison_wither')||_wAct.has('eclipse_drain'))){v.wither=2;label(v,'Wither','#d08aff')}
- if((_wAct&&(_wAct.has('chill')||_wAct.has('chill_nova')))||[7,24,26].includes(i))v.at+=35+(es>=3?15:0)
+ if((_wAct&&(_wAct.has('chill')||_wAct.has('chill_nova')))||[7,24,26].includes(i)){v.at+=35+(es>=3?15:0);v._slow=1}
  if(crit&&_wAct&&(_wAct.has('sp_on_crit')||_wAct.has('astral_quiver')||_wAct.has('ricochet_crit'))){u.sp=Math.min(u.sta,(u.sp||0)+12)}
  if(_wAct&&(_wAct.has('shield_hit')||_wAct.has('quake_shield')||_wAct.has('astral_quake'))){u.shield=(u.shield||0)+(_wAct.has('astral_quake')?30:_wAct.has('quake_shield')?22:14)}
  if(gear){
@@ -1248,7 +1272,7 @@ function step(dt){ if(B.hitstop>0){fxTicks=0;B.hitstop=Math.max(0,B.hitstop-dt);
  if(typeof stepBiome2Fx==='function')stepBiome2Fx(dt)
  if(typeof stepBiomeFluid==='function')stepBiomeFluid(dt)
  for(let a of B.fx){a.x+=a.vx*dt;a.y+=a.vy*dt;if(!a.msg&&!a.ring&&!a.boom&&!a.film)a.vy+=dt*420;a.life-=dt}
- B.fx=B.fx.filter(a=>a.life>0)
+ B.fx=B.fx.filter(a=>a.life>0);popsStep(dt);lootStep(dt)
  let u=actor()
  if(B.state==='ready'){
  B.time-=dt
@@ -1950,7 +1974,7 @@ let u=actor(),t=time;ctx.save()
  let _hero=a.type===undefined,slopeAng=_e3?.flying?0:(a.npc&&a.type>=22&&typeof b2Slope==='function')?b2Slope(a):clamp((_hero&&a._slope!=null?a._slope:groundSlopeAt(a.x))*0.36,-0.25,0.25)
  // still on its way into the arena: it falls (or swoops) in and is not to be seen before
  if((a._arrive>0||time-(a._landAt??-9)<1.5)&&S.fx)arriveDraw(a,t)
- if(a._arrive>=1)continue
+ a._plate=null;if(a._arrive>=1)continue
  const _in=a._arrive>0?a._arrive*a._arrive*(_e3?.flying?260:420):0
  ctx.save();if(_in)ctx.globalAlpha=clamp(1.4-a._arrive*1.4,0,1);ctx.translate(a.x+vx-(_e3?.flying?_in*a.dir:0),a.y+vy-_in+(_hero?(a._rise||0)+5:0));if(_hero||Math.abs(slopeAng)>0.015)ctx.rotate(slopeAng)
  const act2=B.b1Act&&B.b1Act.u===a&&B.b1Act.kind.startsWith('b2_')?B.b1Act:null
@@ -1963,39 +1987,22 @@ let u=actor(),t=time;ctx.save()
  if((a.hitFlash||0)>0){let [fcx,fcy]=unitCenter(a),fa=clamp(a.hitFlash*7.5,0,0.68);ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=fa;light(fcx+vx,fcy+vy,a.size*230*heroGrow(a),'#fff8e6dd');ctx.restore()}
  if(a.type===2)y-=22;if(a.type===3)y+=21;if(!B.isNight&&a.type!==34&&a.type!==22&&a.type!==46&&!(a.dewBubble>0||a.thornGuard>0||a.ironCurl>0||a._curled)&&(a.shield||a.mirror||a.stoneDR>0||a.boneWard>0)){if(typeof drawUnitShieldDrop2==='function')drawUnitShieldDrop2(a,t);else{ctx.strokeStyle='#89e4ff';ctx.lineWidth=3;fxRing(a.x,a.y-76,88)}}
  
- // a very tall creature's name and skill tag stay below the top panels
+ // the name plate itself is drawn after the darkness, see 05k-battle-text.js; a very tall creature's stays below the top panels
  if(a.type===22){const m=ctx.getTransform();y=Math.max(y,(192-m.f)/(m.d||1))}
- if(a.shield>0)y-=36;shieldBar(a,x,y+47)
- textAt(a.name,x,y+18,17,a.npc||a.kit?'#ffba93':'#c3ffff')
- rect(x-54,y+24,108,16,'#130d18');rect(x-52,y+26,104*a.hp/a.max,12,a.team===0?'#52b648':'#db403c')
- textAt(a.hp+' / '+a.max,x,y+38,14);rect(x-50,y+42,100*a.rage/100,4,'#ffc631')
- if(a.poison>0||a.veil||a.revive===1)textAt(a.poison>0?'☠−'+a.dot:a.veil?'◌':'+',x+55,y-6,17,a.poison>0?'#d678ff':'#a7ff8e')
- if(a===u){
-  textAt('▼',x,y-2+3*sin(t*5),27,'#ffeb6b')
-  if((a.npc||a.kit)&&B.aiIntent&&B.state==='ready'){
-   let it=B.aiIntent,pulse=0.72+0.28*sin(t*14)
-   ctx.save();ctx.globalAlpha=clamp(it.t*4.5,0,1)
-   light(x,y-36,46*pulse,it.col+'66')
-   const iw=Math.max(128,it.txt.length*8.6+28)
-   rect(x-iw/2,y-50,iw,24,'rgba(16,10,24,0.84)',12)
-   ctx.strokeStyle=it.col;ctx.lineWidth=1.8;ctx.beginPath();ctx.roundRect(x-iw/2,y-50,iw,24,12);ctx.stroke()
-   textAt(it.txt,x,y-33,13,it.col)
-   ctx.restore()
-  }
- }
+ a._plate={x,y:y+48}
  }
  if(B.props&&B.props.length){
   for(const pr of B.props){
-   if(pr.broken)continue
+   const gone=pr.broken?(time-(pr._brk??-9))/.2:0;if(gone>=1)continue
    const pDef=PROP_HARVEST_TABLES[pr.type]||PROP_HARVEST_TABLES.log
    const py=floorAt(pr.x),shimmer=0.55+0.45*Math.sin(t*3.2+pr.phase)
-   ctx.save();ctx.translate(pr.x,py)
+   ctx.save();ctx.translate(pr.x,py);if(gone){ctx.globalAlpha=1-gone;ctx.scale(1+gone*.45,1-gone*.55)}
    drawHarvestProp(pr,pDef,t,shimmer)
    ctx.restore()
   }
  }
- drawDrop2(u);if(typeof drawBiome1Overlay==='function')drawBiome1Overlay(t);if(typeof drawBiome2Overlay==='function')drawBiome2Overlay(t);if(typeof drawBiome3Overlay==='function')drawBiome3Overlay(t);if(typeof drawBiome4Overlay==='function')drawBiome4Overlay(t);if(B.isNight&&typeof drawNightLighting==='function')drawNightLighting(t);drawGroundFire(t);windField(t);if(typeof drawBiome2Glow==='function')drawBiome2Glow(t);if(typeof drawBiome3Glow==='function')drawBiome3Glow(t);if(B.big)bigDraw(t);drawMagic7(u);if(typeof drawDrop2Overlay==='function')drawDrop2Overlay(u)
- if(B.state==='ready'&&human(u)&&(B.chosen===-1||B.chosen===-2||skillById(B.chosen)?.kind==='shot')){
+ drawDrop2(u);if(typeof drawBiome1Overlay==='function')drawBiome1Overlay(t);if(typeof drawBiome2Overlay==='function')drawBiome2Overlay(t);if(typeof drawBiome3Overlay==='function')drawBiome3Overlay(t);if(typeof drawBiome4Overlay==='function')drawBiome4Overlay(t);if(B.isNight&&typeof drawNightLighting==='function')drawNightLighting(t);drawGroundFire(t);windField(t);if(typeof drawBiome2Glow==='function')drawBiome2Glow(t);if(typeof drawBiome3Glow==='function')drawBiome3Glow(t);if(B.big)bigDraw(t);drawMagic7(u);if(typeof drawDrop2Overlay==='function')drawDrop2Overlay(u);drawPlates(u,t)
+ drawAimCancel(u,t);if(B.state==='ready'&&human(u)&&!B.aimOff&&(B.chosen===-1||B.chosen===-2||skillById(B.chosen)?.kind==='shot')){
  targeting(u);let [x,y]=origin(u),a=u.angle*Math.PI/180,v=speed(u)
  let r49=B.chosen===49?(S.skills[49]||1):0,noWind=(B.chosen===49&&r49>=2)||B.chosen===54,grav=B.chosen===11||B.chosen===15?180:(B.chosen===49&&r49>=3?55:B.chosen===49&&r49===2?260:520),wVal=noWind?0:B.wind
  let vx0=v*cos(a)*u.dir,vy0=-v*sin(a)
@@ -2036,7 +2043,7 @@ let u=actor(),t=time;ctx.save()
  for(let p of B.shots)if(p.age>=0&&B.state==='flight'){
  let c=['#b4ff36','#6efaff','#ff6745','#dc84ff','#ff882f','#f7d34a','#59ff68','#a8eeff','#ffcd4b','#c16dff','#81ff93','#fc658a'][p.k]
  if(p.bare!=null)c=BARE_TAIL[p.bare]||c;else if(p.b1Proj){c=p.tail||SHOT_HUE[p.b1Proj]||c}else if(p.rawId===1)c='#ffd65c';else if(p.rawId===3)c='#5cd6ff';else if(p.rawId===4)c='#5eff8a';else if(p.rawId===31)c='#d8b07a';else if(p.rawId===42)c='#7cff36';else if(p.rawId===43)c='#ff4268';else if(p.rawId===11)c='#5effb8';else if(p.rawId===12)c='#ff8a2b';else if(p.rawId===15)c='#b266ff';else if(p.rawId===48)c='#b84418';else if(p.rawId===52)c='#ff5a14';else if(p.rawId===54)c='#ffd366';else if(p.i>=20)c=['#ff962d','#78dbff','#83ff60'][(p.i-20)%3];else if(p.i>=0)c=['#b4ff45','#93ecff','#df92ff','#fff39e','#ee8935','#ff6b25','#fff56c','#72eeff','#fdbfff','#cc99ff','#68aaff','#b2e3ff','#fda147','#cff4ff','#b08fdf','#84ff83','#ff6868','#9be943','#f1fc9e','#ffeeab'][p.i]
- if(p.rageShot){light(p.x,p.y,78,'#ff5a2488');p.trail.forEach(([x,y],i)=>{ctx.globalAlpha=(i+1)/22;fxDot(x,y,4+i*.9,4+i*.9,'#ff5a24')});ctx.globalAlpha=1}
+ p._c=c;if(p.rageShot){light(p.x,p.y,78,'#ff5a2488');p.trail.forEach(([x,y],i)=>{ctx.globalAlpha=(i+1)/22;fxDot(x,y,4+i*.9,4+i*.9,'#ff5a24')});ctx.globalAlpha=1}
  if(!p.b2&&p.rawId!==49&&p.rawId!==52&&p.rawId!==60){p.trail.forEach(([x,y],i)=>{ctx.globalAlpha=(i+1)/20;fxDot(x,y,1.8+i*.5,1.8+i*.5,c)});ctx.globalAlpha=1}
  if(!(typeof drawProjectileVfx==='function'&&drawProjectileVfx(p))){const q=p.i===-2?22:13;light(p.x,p.y,q*3.4,c+'66');fxDot(p.x,p.y,q,q,c);fxGlint(p.x,p.y,q*1.7,c,t*5)}
  }
@@ -2047,6 +2054,7 @@ let u=actor(),t=time;ctx.save()
  else{const sp=Math.hypot(a.vx||0,a.vy||0),q=Math.min(1,a.life*2.6);fxDot(a.x,a.y,3+Math.min(13,sp*.04)*q,3*q+.6,a.col,Math.atan2(a.vy||0,a.vx||0))};ctx.globalAlpha=1
  }
  if(S.fx)spectacle6(u,t)
+ lootDraw(t);drawPops(t)
  ctx.restore()
  if(typeof drawScreenPostDrop2==='function')drawScreenPostDrop2()
  if(B.state!=='end'&&B.state!=='ready')numbers()

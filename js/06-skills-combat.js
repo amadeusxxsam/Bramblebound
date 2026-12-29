@@ -4,10 +4,10 @@
 
 // Optional custom sprite sheets (auto-used when present, procedural canvas fallback otherwise)
 const vfxSheets = {
-  minions: imageOf('images/vfx-minions.webp'),
-  projectiles: imageOf('images/vfx-projectiles.webp'),
-  ultimates: imageOf('images/vfx-ultimates.webp'),
-  statuses: imageOf('images/vfx-statuses.webp'),
+  minions: imageOf('images/vfx-minions.webp?v=atlas181'),
+  projectiles: imageOf('images/vfx-projectiles.webp?v=atlas181'),
+  ultimates: imageOf('images/vfx-ultimates.webp?v=atlas181'),
+  statuses: imageOf('images/vfx-statuses.webp?v=atlas181'),
 };
 
 const animSheets = {
@@ -17,7 +17,6 @@ const animSheets = {
   napalm: imageOf('images/anim-napalm.webp'),
   bomber: imageOf('images/anim-bomber.webp'),
   cluster: imageOf('images/anim-cluster.webp'),
-  husk: imageOf('images/anim-husk.webp'),
   kamikaze: imageOf('images/anim-kamikaze.webp'),
   rocket: imageOf('images/anim-rocket.webp'),
   plague_thorns: imageOf('images/anim-plague-thorns.webp'),
@@ -376,7 +375,7 @@ const BARE_STONE = imageOf('images/projectiles/b4-pillar.webp?v=atlas168');
 function drawBareShot(p) {
   const cell = BARE_CELL[p.bare], ang = Math.atan2(p.vy, p.vx), left = p.vx < 0;
   light(p.x, p.y, 44, BARE_TAIL[p.bare] + '66');
-  if (cell >= 0) return drawVfxCell('projectiles', cell, p.x, p.y, 64, left ? -1 : 1, left ? Math.PI - ang : ang, 1);
+  if (cell >= 0) return drawVfxCell('projectiles', cell, p.x, p.y, 64, left ? -1 : 1, left ? ang + Math.PI : ang, 1);
   const im = p.bare === 2 ? BARE_STONE : BIOME1_PROJ_ARTS.acorn;
   if (!im?.naturalWidth) return false;
   const h = 34, w = h * im.naturalWidth / im.naturalHeight;
@@ -451,6 +450,12 @@ function passiveRank(u, id) {
 
 // How much of a burning or poisoned ground reaches a creature: flying ones feel a fifth
 const groundShare = u => u.npc && ENEMY_3STATE[u.type]?.flying ? 0.2 : 1;
+// Whatever grows during a fight (Reaper's Tally, Overclock, the Fallen Champion's Lantern) stops at five steps and starts again with every arena wave.
+const STACK_MAX = 5;
+function clearStacks(u) {
+  u.tallyStacks = 0; u.tallyBonus = 0; u.overclock = 0;
+  for (const m of B.minions || []) if (m.owner === u && m._proud) { m.atk = m._atk0; m._proud = 0; }
+}
 // Effective attack including Reaper's Tally & Overclock & Windstride
 function effectiveAtk(u) {
   let mult = 1;
@@ -592,7 +597,7 @@ function onEntityKilled(victim, killer) {
       }
     }
     // Fallen Champion's Lantern: every kill makes the hero's minions hit 15% harder
-    if (!u.npc && equipPassives(kitOf(u).eq).actives.has('minion_kill')) for (const m of B.minions || []) if (m.owner === u && m.hp > 0) { m.atk = Math.round(m.atk * 1.15); label(m, 'Stronger!', '#ffd766'); }
+    if (!u.npc && equipPassives(kitOf(u).eq).actives.has('minion_kill')) for (const m of B.minions || []) if (m.owner === u && m.hp > 0 && (m._proud || 0) < STACK_MAX) { m._atk0 ??= m.atk; m._proud = (m._proud || 0) + 1; m.atk = Math.round(m._atk0 * Math.pow(1.15, m._proud)); label(m, 'Stronger!', '#ffd766'); }
     // Astral Necro-Censer: a kill by the hero or a minion gives 18 SP
     if (!u.npc && (u === killer || (killer && killer.owner === u)) && equipPassives(kitOf(u).eq).actives.has('soul_echo')) {
       u.sp = Math.min(u.sta, (u.sp || 0) + 18);
@@ -600,10 +605,10 @@ function onEntityKilled(victim, killer) {
     }
     // Reaper's Tally (ID 62): +5% ATK per kill at rank 1, +10% at rank 2, 2% more every rank after that
     const rt = passiveRank(u, 62);
-    if (rt > 0) {
+    if (rt > 0 && (u.tallyStacks || 0) < STACK_MAX) {
       const gain = rt >= 2 ? 0.06 + 0.02 * rt : 0.05;
       u.tallyStacks = (u.tallyStacks || 0) + 1;
-      u.tallyBonus = (u.tallyBonus || 0) + gain;
+      u.tallyBonus = gain * u.tallyStacks;
       label(u, `☠ +${Math.round(gain * 100)}% ATK`, '#d99bff');
     }
   }
@@ -655,7 +660,7 @@ function onTurnStartDrop2(u) {
     const footing = getTerrainScarAt(u.x);
     if (footing === 'burn') {
       const eDmg = Math.max(u.npc && ENEMY_3STATE[u.type]?.flying ? 1 : 4, Math.round(Math.min(45, u.max * 0.035) * groundShare(u)));
-      damage(u, eDmg);
+      damage(u, eDmg, null, { kind: 'burn' });
       spawnSparks(u.x, u.y - 16, '#ff8e33', 10, 220);
       label(u, '🔥 Ember -' + eDmg, '#ff9842');
     } else if (footing === 'bloom') {
@@ -713,13 +718,13 @@ function onTurnStartDrop2(u) {
     if (z.team === u.team) continue;
     if (Math.abs(u.x - z.x) <= z.rad) {
       if (groundShare(u) < 1) { // high above it: only the heat reaches a flyer, and it does not catch fire
-        damage(u, Math.max(1, z.dmg * groundShare(u)));
+        damage(u, Math.max(1, z.dmg * groundShare(u)), null, { kind: z.kind === 'plague' ? 'poison' : 'burn' });
         label(u, 'Hovering above it', '#a8f0ff');
         if (u.hp <= 0) return true;
         continue;
       }
       if (z.kind === 'napalm') {
-        damage(u, z.dmg);
+        damage(u, z.dmg, null, { kind: 'burn' });
         u.scorch = true;
         u.poison = Math.max(u.poison, 2);
         u.dot = Math.max(u.dot || 0, Math.ceil(z.dmg * 0.55));
@@ -729,7 +734,7 @@ function onTurnStartDrop2(u) {
         spawnSparks(u.x, u.y - 44, '#ffbe42', 18, 280);
         B.fx.push({ ring: 102, life: 0.38, max: 0.38, x: u.x, y: u.y - 42, col: '#ff8a28', vx: 0, vy: 0 });
       } else if (z.kind === 'plague') {
-        damage(u, z.dmg);
+        damage(u, z.dmg, null, { kind: 'poison' });
         u.poison = Math.max(u.poison, 2);
         u.dot = Math.max(u.dot || 0, Math.ceil(z.dmg * 0.6));
         u.at += 28;
@@ -863,7 +868,7 @@ function runMinionsFor(u) {
   if (!B || !B.minions || !B.minions.length) return 0;
   const mine = B.minions.filter(m => m.owner === u && m.hp > 0);
   let cumDelay = 0.12;
-  let anyActed = false;
+  let anyActed = false, packed = false;
   for (const m of mine) {
     if (m.skipFirstTurn) { m.skipFirstTurn = false; continue; }
     const foes = enemies(u);
@@ -871,7 +876,11 @@ function runMinionsFor(u) {
     anyActed = true;
     const startAt = cumDelay;
 
-    if (m.kind === 'relic_companion' && m.mDef) {
+    if (m.kind === 'husk') { // the pack moves together, see 06f-husk.js
+      if (packed) continue;
+      packed = true;
+      cumDelay += huskPack(u, mine.filter(x => x.kind === 'husk' && x.hp > 0), startAt);
+    } else if (m.kind === 'relic_companion' && m.mDef) {
       scheduleBeat(startAt, () => {
         if (m.hp <= 0 || u.hp <= 0) return;
         const liveFoes = enemies(u);
@@ -1095,10 +1104,10 @@ function runMinionsFor(u) {
         if (m.turnsLeft <= 0) scheduleBeat(flyLead + 0.72, () => { evaporateMinion(m); m.hp = 0; B.minions = B.minions.filter(x => x.hp > 0); });
       });
       cumDelay += 1.18;
-    } else if (m.kind === 'husk' || m.kind === 'hollow') {
+    } else if (m.kind === 'hollow') {
       const target = foes.slice().sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
       const dist = Math.abs(target.x - m.x);
-      const destXEst = (m.kind === 'husk' && dist > 95) ? clamp(m.x + (target.x >= m.x ? 1 : -1) * Math.min(180, dist - 65), 30, worldW() - 30) : m.x;
+      const destXEst = m.x;
       const walkT = Math.abs(destXEst - m.x) > 10 ? Math.abs(destXEst - m.x) / 235 : 0;
       const focusT = 0.22;
       scheduleBeat(startAt, () => {
@@ -1119,7 +1128,7 @@ function runMinionsFor(u) {
         const mult = m.kind === 'hollow' ? (0.80 + 0.18 * m.rank) : (0.58 + 0.12 * m.rank);
         const dmg = Math.round(m.atk * mult);
         const rng = minionRange(m.kind, m.rank);
-        const postMoveDist = m.kind === 'husk' ? Math.abs(tgt.x - (m.walkTarget ?? m.x)) : Math.abs(tgt.x - m.x);
+        const postMoveDist = Math.abs(tgt.x - m.x);
         if (postMoveDist > rng) {
           if (m.kind === 'hollow') {
             const stepX = clamp(m.x + m.dir * Math.min(360, Math.abs(tgt.x - m.x) - rng * 0.65), 85, worldW() - 85);
@@ -1155,7 +1164,6 @@ function runMinionsFor(u) {
         scheduleBeat(strikeAt, () => {
           if (m.hp <= 0 || tgt.hp <= 0) return;
           m.dir = tgt.x >= m.x ? 1 : -1;
-          if (m.kind === 'husk') { m.fireAnim = 0.72; m.firePhase = 0; }
           const ox = (m.kind === 'hollow' && m._drawX != null) ? m._drawX : m.x;
           const oy = (m.kind === 'hollow' && m._drawY != null) ? m._drawY : (m.y - 42);
           const mx = m.kind === 'hollow' ? (ox + m.dir * 52) : (ox + m.dir * 26);
@@ -1266,7 +1274,7 @@ function hitMinionsAt(x, y, rad, dmg, attacker) {
     }
     m.hp = Math.max(0, m.hp - Math.round(dmg));
     m.hit = 1;
-    label(m, '−' + Math.round(dmg), '#ffb8a0');
+    popNum(m, 'hurt', Math.round(dmg), attacker);
     if (m.hp <= 0) {
       onEntityKilled(m, attacker);
       // Necromancer Dark Pact (ID 68): minion explodes in dark splash on death
@@ -1292,7 +1300,7 @@ function checkMinionCapBeforeCast(u, rawId, r) {
     46: { kind: 'sprite',   max: 2, name: 'Thorn Sprite' },
     51: { kind: 'kamikaze', max: 2, name: 'Kamikaze Beetle' },
     57: { kind: 'turret',   max: 1, name: 'Auto-Turret' },
-    66: { kind: 'husk',     max: r >= 4 ? 3 : 2, name: 'Bone Husk' },
+    66: { kind: 'husk',     max: r >= 4 ? 3 : 2, name: huskForm(r).name },
   };
   const cfg = caps[rawId];
   if (!cfg) return false;
@@ -2853,8 +2861,8 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
     return finishInstant(true);
   }
   if (rawId === 66) { // Raise Husk
-    spawnMinion(u, 'husk', r, u.x + u.dir * 86, r >= 4 ? 3 : 2, 4, 0.36);
-    label(u, 'Raise Husk!', '#c57cff');
+    spawnMinion(u, 'husk', r, u.x + u.dir * 96, r >= 4 ? 3 : 2, 4, huskForm(r).hp);
+    label(u, huskForm(r).name + '!', '#c57cff');
     chime('loot');
     return finishInstant(false);
   }
@@ -3286,7 +3294,8 @@ function stepDrop2(dt) {
       } else {
         m.firePhase = 0;
       }
-      if (m.flyTarget) {
+      if (m.kind === 'husk') huskStep(m, dt);
+      else if (m.flyTarget) {
         const fdx = m.flyTarget.x - m.x;
         const fdy = (m.flyTarget.hoverY != null ? m.flyTarget.hoverY : (m.baseHoverY || 130)) - (m.baseHoverY || 130);
         const fspd = (m.flyTarget.speed || 540) * dt;
@@ -3788,51 +3797,8 @@ function drawDrop2(u) {
         }
         barY = m.y - 128;
       } else if (m.kind === 'husk') {
-        fxDot(m.x, m.y - 2, 48, 10, '#12081855');
-        ctx.save();
-        ctx.translate(m.x, m.y - 54);
-        ctx.scale(1.18, 0.92);
-        const hkg = ctx.createRadialGradient(0, 0, 8, 0, 0, 66);
-        hkg.addColorStop(0, 'rgba(235, 212, 255, 0.56)');
-        hkg.addColorStop(0.55, 'rgba(184, 102, 255, 0.28)');
-        hkg.addColorStop(1, 'rgba(130, 58, 224, 0)');
-        ctx.fillStyle = hkg;
-        fxDisc(0, 0, 66);
-        ctx.restore();
-        const huskActive = isWalking || (m.fireAnim || 0) > 0;
-        const huskFrame = huskActive ? (time * 20 + m.id * 3) : (time * 11 + m.id * 3);
-        // Living undead animation always plays; walking adds unmistakable stride bob, gait rock & squash-stretch!
-        const br = sin(time * 2.5 + m.id * 1.7);
-        const walkBob = isWalking ? Math.abs(sin(m.walkPhase || 0)) * -11 : 0;
-        const walkSquash = isWalking ? cos((m.walkPhase || 0) * 2) * 0.045 : 0;
-        const brW = isWalking ? 148 * (1 + walkSquash) : 148 * (1 - br * 0.018);
-        const brH = isWalking ? 122 * (1 - walkSquash) : 122 * (1 + br * 0.036);
-        const brTilt = (isWalking ? sin(m.walkPhase || 0) * 0.11 : sin(time * 1.4 + m.id) * 0.022) + gSlope;
-        if (!huskActive && perTick(0.06)) {
-          spawnSmoke(m.x + (rand() - 0.5) * 36, m.y - 78, (rand() - 0.5) * 14, -28 - rand() * 18, 7 + rand() * 4, 'rgba(184, 102, 255, 0.42)', 0.72, 1.6);
-        }
-        const hSp = m.spawnAnim ?? 1;
-        if (hSp < 1) {
-          const easeRise = 1 - Math.pow(1 - hSp, 2.4);
-          const riseOff = (1 - easeRise) * 116;
-          const tremorX = Math.sin(hSp * 38) * (1 - hSp) * 5.5;
-          // Glowing necromantic earth-rift beneath the rising Husk
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          const riftG = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, 68 * (1 - hSp * 0.35));
-          riftG.addColorStop(0, `rgba(206, 132, 255, ${(0.72 * (1 - hSp * 0.5)).toFixed(2)})`);
-          riftG.addColorStop(1, 'rgba(130, 58, 224, 0)');
-          ctx.fillStyle = riftG;
-          ctx.beginPath(); ctx.ellipse(m.x, m.y, 68, 16, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-          ctx.save();
-          ctx.beginPath(); ctx.rect(m.x - 140, m.y - 260, 280, 266); ctx.clip();
-          drawn = drawAnimStrip('husk', m.x + tremorX, m.y + 5 + riseOff, brW, brH, time * 16 + m.id * 3, m.dir, brTilt + tremorX * 0.015, 1, 15, 0.95);
-          ctx.restore();
-        } else {
-          drawn = drawAnimStrip('husk', m.x, m.y + 5 + walkBob, brW, brH, huskFrame, m.dir, brTilt, 1, 15, 0.95);
-        }
-        barY = m.y - 128;
+        barY = huskDraw(m, time);
+        drawn = true;
       } else if (m.kind === 'hollow') {
         if (m.spawnT != null && m.spawnT < 1) m.spawnT = Math.min(1, m.spawnT + 0.06);
         const sPop = m.spawnT != null ? (0.35 + 0.65 * m.spawnT) : 1;
@@ -3884,11 +3850,7 @@ function drawDrop2(u) {
       }
     }
     const bxBar = ((m.kind === 'hollow' || m.kind === 'sprite') && m._drawX != null) ? m._drawX : m.x;
-    const mBarCols = { kamikaze: '#ff8c24', turret: '#ffca42', sprite: '#5ef5a8', husk: '#c57cff', hollow: '#4cc8ff' };
-    const mBarCol = m.team === 0 ? (mBarCols[m.kind] || '#57e389') : '#f25757';
-    rect(bxBar - 28, barY, 56, 8, '#140c1e', 3);
-    rect(bxBar - 27, barY + 1, 54 * (m.hp / m.max), 6, mBarCol, 2);
-    if (m.dodgesAll) textAt('⚡', bxBar, barY - 6, 15, '#7effc4');
+    m._plate = { x: bxBar, y: barY + 6 };
   }
 }
 
@@ -4035,25 +3997,7 @@ function drawDrop2Overlay(u) {
     drawVfxCell('ultimates', ub.ultIdx, ub.x, ub.y, ub.size * punch, 1, ub.spin * p, alpha);
   }
 
-  // 4c. Floating Status Effect Badges
-  for (const a of alive()) {
-    const badges = [];
-    if (a.wither > 0) badges.push({ idx: 1, txt: '' });
-    if (a.frailty > 0) badges.push({ idx: 2, txt: '' });
-    if (a.mindControl > 0) badges.push({ idx: 3, txt: '' });
-    if (a.tallyStacks > 0) badges.push({ idx: 4, txt: '×' + a.tallyStacks });
-    if (a.boneWard > 0) badges.push({ idx: 5, txt: '' });
-    if (a.overclock > 0) badges.push({ idx: 6, txt: '×' + a.overclock });
-    if (a.stoneDR > 0) badges.push({ idx: 7, txt: '' });
-    if (!badges.length) continue;
-    const baseY = heroGrow(a) > 1 ? a.y - heroTop(a) - 86 : a.y - a.size * 310 - 82;
-    const startX = a.x - ((badges.length - 1) * 30) / 2;
-    badges.forEach((b, k) => {
-      const bx = startX + k * 30, by = baseY + sin(time * 4 + k) * 2.5;
-      drawVfxCell('statuses', b.idx, bx, by, 28, 1, 0, 0.96);
-      if (b.txt) textAt(b.txt, bx + 11, by + 12, 11, '#ffe699');
-    });
-  }
+  // (4c, the buffs and debuffs, are part of the name plate: 05k-battle-text.js)
 
   // 4d. Afterimage Ghosts & Warp Ribbons (Blink, Windflight, Gale Phantom)
   for (const g of (B.ghosts || [])) {
@@ -4135,6 +4079,8 @@ function drawDrop2Overlay(u) {
         ctx.moveTo(0, 56); ctx.lineTo(-42, 12); ctx.lineTo(-34, -56); ctx.lineTo(0, -78); ctx.lineTo(34, -56); ctx.lineTo(42, 12); ctx.closePath();
         ctx.stroke();
       }
+    } else if (sh.kind === 'husk_soul') {
+      huskSoulDraw(sh);
     } else if (sh.kind === 'bomb') {
       light(0, 0, 52, '#ff682055');
       if (!drawAnimStrip('cluster', 0, 0, 54, 54, time * 16, 1, -ang + sin(time * 8) * 0.2, 1, 15, 0.5)) {
@@ -5569,7 +5515,7 @@ function drawDrop2Overlay(u) {
   }
 
   // 5. Targeted Skill Ground/Foe/Line/Direction Reticle (with subtle rank-scaled range ring!)
-  if (B.state === 'ready' && human(u) && isTargetedSkill(B.chosen)) {
+  if (B.state === 'ready' && human(u) && !B.aimOff && isTargetedSkill(B.chosen)) {
     const sk = skillById(B.chosen);
     const rk = (typeof DBG !== 'undefined' && DBG.rankMode && (B.isDebugDummy || B._dbgPickedSkill === B.chosen)) ? (DBG.rankMode === 'max' ? 5 : Number(DBG.rankMode) || 1) : (S.skills[B.chosen] || 1);
     const rng = skillRange(B.chosen, rk);

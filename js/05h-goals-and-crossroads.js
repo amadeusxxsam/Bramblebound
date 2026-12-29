@@ -19,7 +19,6 @@ function goalsOf(s){
  const first=R%3===0?['health',0]:['quick',pair?9:6],pool=[['dry',0],['sharp',0],['far',80+Math.min(40,Math.floor(s/13)*10)],['still',0]]
  return [first,pool[(R>>2)%pool.length]]
 }
-const stagePair=s=>([...BIOME1_STAGES,...BIOME2_STAGES,...BIOME3_STAGES,...BIOME4_STAGES][s]||(s%13===5||s%13===9?[0,0]:[0])).length>1
 const goalBits=s=>S.goals?.[s]||0,goalCount=n=>(n&1)+(n>>1&1)+(n>>2&1)
 const goalSay=([k,n])=>GOALS[k].say(n)
 const goalStar=on=>`<svg class="gl-star ${on?'on':''}" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 41 21.500 60 24.500 46 38 49.500 57 32 48 14.500 57 18 38 4 24.500 23 21.500Z"/></svg>`
@@ -50,14 +49,52 @@ function starNote(s){
  return cardWon(s)?`<p class="vs-nofate">You already have the Fate Card of this stage.<small>${wheelWon(s)?B.starWheel?'Your third star turns the lucky wheel.':'Its lucky wheel is yours too.':'Win all three stars to turn the lucky wheel.'}</small></p>`
   :`<p class="vs-nofate">Two stars deal the Fate Cards. You have ${n}.<small>${n>1?'Play this stage from the map to draw your card.':'Play again and reach one of its goals. Three stars also turn the lucky wheel.'}</small></p>`
 }
+// The wheel of a stage: the hero cheers on the left, the wheel turns in its own sunlight on the right, and nothing comes near the wooden frame.
 function starWheelOpen(){
  const w=B?.starWheel;if(!w)return
- const x=w.list[w.i],box=document.createElement('div');box.className='star-room'
- box.innerHTML=arStage('star-wheel','Three stars!',`The lucky wheel of stage ${stage+1}`,`<div class="ar-right">${arWheel(w.list,0,'ui_sp_star')}<p class="ar-got"></p></div>`,'<button class="fg-btn plain big ar-on">Back to the spoils</button><button class="fg-btn ember big ar-pull">Turn the wheel</button>')
- box.querySelector('.star-wheel').style.backgroundImage=`radial-gradient(circle at 50% 55%,transparent 30%,#0b0604b0 92%),linear-gradient(#0d090633,#0d090670),url(images/ui/bg_victory_b${clamp(Math.floor(stage/13),0,7)}.jpg)`
- M.append(box);chime('page');const pull=box.querySelector('.ar-pull')
- pull.onclick=()=>{pull.disabled=true;w.shown=true;arTurn(box,w.i,w.list.length,()=>{if(!box.isConnected)return;chime('loot');pull.remove();box.querySelector('.ar-got').innerHTML=`${_fIco(x.icon,44)}<b>${x.name}</b>`;box.querySelector('.ar-on').className='fg-btn ember big ar-on';mkPrize({pic:_fIco(x.icon,190),name:x.name,line:x.big?'A great prize!':'It is yours',col:x.big?'#ffd766':'#ffe9b8',big:x.big})})}
+ const x=w.list[w.i],box=document.createElement('div'),b=clamp(Math.floor(stage/13),0,7);box.className='star-room'
+ box.innerHTML=`<section class="forge sw"><i class="sw-sun" aria-hidden="true"></i><div class="sw-flags" aria-hidden="true">${seq(17).map(i=>`<i style="--i:${i}"></i>`).join('')}</div><canvas class="sw-fx" width="1280" height="720" aria-hidden="true"></canvas>
+  <header class="sw-head"><div class="sw-stars">${seq(3).map(i=>`<span style="--i:${i}">${goalStar(1)}</span>`).join('')}</div><h1>Three stars!</h1><p>Stage ${stage+1} has a present for you</p></header>
+  <div class="sw-hero"><canvas width="400" height="330"></canvas></div>
+  <div class="sw-prize"><div class="sw-top"><small>Great prizes</small>${w.list.filter(p=>p.big).map((p,i)=>`<span style="--i:${i}" title="${p.name}">${_fIco(p.icon,44)}<b>${p.n}</b></span>`).join('')}</div><p class="ar-got"></p></div>
+  <footer class="sw-acts"><button class="fg-btn ember big ar-pull">Turn the wheel</button><button class="fg-btn plain big ar-on">Back to the spoils</button></footer>
+  <div class="sw-wheel">${arWheel(w.list,0,'ui_sp_star')}</div></section>`
+ M.append(box);chime('win');const sw=box.querySelector('.sw'),pull=box.querySelector('.ar-pull'),fx=swFx(box.querySelector('.sw-fx'))
+ sw.style.setProperty('--pic',`url(${new URL(`images/ui/bg_victory_b${b}.jpg`,document.baseURI).href})`)
+ rivalPose(box.querySelector('.sw-hero canvas'),appearance(),{jump:true,x:200,y:300,k:.88})
+ pull.onclick=()=>{
+  pull.disabled=true;w.shown=true;sw.classList.add('spin');fx.going=true;chime('page')
+  arTurn(box,w.i,w.list.length,()=>{
+   if(!box.isConnected)return
+   fx.going=false;fx.party(x.big);chime(x.big?'win':'loot');pull.remove();sw.classList.remove('spin');sw.classList.add('won')
+   box.querySelectorAll('.mk-disc .mk-prize')[w.i]?.classList.add('hit')
+   box.querySelector('.sw-top').remove();box.querySelector('.ar-got').innerHTML=`${_fIco(x.icon,64)}<span><small>You won</small><b>${x.name}</b></span>`;box.querySelector('.sw-head p').textContent=x.big?'A great prize, well played!':'It is already yours'
+   box.querySelector('.ar-on').className='fg-btn ember big ar-on'
+   setTimeout(()=>{if(box.isConnected)mkPrize({pic:_fIco(x.icon,190),name:x.name,line:x.big?'A great prize!':'It is yours',col:x.big?'#ffd766':'#ffe9b8',big:x.big})},650)
+  })
+ }
  box.querySelector('.ar-on').onclick=()=>{box.remove();if(w.shown)M.querySelector('.sw-btn')?.remove()}
+}
+// Paper and lights in the air round the wheel; party() throws the confetti
+function swFx(cv){
+ const c=cv.getContext('2d'),P=[],cols=['#ffd45e','#ff7a4a','#7fd8ff','#a8f08a','#ff9ad0','#fff2c4'],WX=925,WY=380,o={going:false},t0=performance.now();let last=t0,air=0
+ const paper=(x,y,vx,vy,l=6)=>P.push({x,y,vx,vy,l,m:l,col:cols[Math.random()*6|0],r:Math.random()*6,s:7+Math.random()*7,paper:1})
+ o.party=big=>{if(!S.fx)return;for(let i=0;i<(big?170:110);i++){const left=i%2,a=(left?-.35:-Math.PI+.35)+(left?-1:1)*Math.random()*.95,v=420+Math.random()*560;paper(left?-10:1290,700,Math.cos(a)*v,Math.sin(a)*v,4.5)}for(let i=0;i<60;i++){const a=i/60*6.283,v=190+Math.random()*260;P.push({x:WX+Math.cos(a)*200,y:WY+Math.sin(a)*200,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1.2,m:1.2,col:cols[i%6],s:4+Math.random()*3})}}
+ const draw=now=>{
+  if(!cv.isConnected)return
+  const dt=Math.min(.05,(now-last)/1000),t=(now-t0)/1000;last=now;c.clearRect(0,0,1280,720)
+  if(S.fx){
+   air+=dt*(o.going?14:5);while(air>1){air--;if(Math.random()<.5)paper(Math.random()*1280,-14,(Math.random()-.5)*40,52+Math.random()*60,11);else P.push({x:Math.random()*1280,y:734,vx:(Math.random()-.5)*16,vy:-28-Math.random()*40,l:8,m:8,col:'#ffe08a',s:3+Math.random()*4,warm:1})}
+   if(o.going){const a=Math.random()*6.283;P.push({x:WX+Math.cos(a)*282,y:WY+Math.sin(a)*282,vx:-Math.sin(a)*240,vy:Math.cos(a)*240,l:.7,m:.7,col:cols[Math.random()*6|0],s:4+Math.random()*4})}
+  }
+  for(let i=P.length-1;i>=0;i--){const p=P[i];p.l-=dt;if(p.l<=0||p.y>760){P.splice(i,1);continue}
+   p.x+=p.vx*dt;p.y+=p.vy*dt;const a=clamp(p.l/p.m*2,0,1)
+   if(p.paper){if(p.vy<80)p.vy+=430*dt;p.vx*=1-.7*dt;c.globalCompositeOperation='source-over';c.globalAlpha=a;c.save();c.translate(p.x+Math.sin(t*2+p.r)*14,p.y);c.rotate(p.r+t*2);c.scale(1,Math.cos(t*5+p.r*3));c.fillStyle=p.col;c.fillRect(-p.s/2,-p.s*.32,p.s,p.s*.64);c.restore()}
+   else{if(!p.warm){p.vx*=1-2*dt;p.vy*=1-2*dt}const r=p.s*2.4;c.globalCompositeOperation='lighter';c.globalAlpha=a*(p.warm?.6+.4*Math.sin(t*3+p.x):1);const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);g.addColorStop(0,'#fff');g.addColorStop(.3,p.col);g.addColorStop(1,p.col+'00');c.fillStyle=g;c.fillRect(p.x-r,p.y-r,r*2,r*2)}
+  }
+  c.globalAlpha=1;c.globalCompositeOperation='source-over';requestAnimationFrame(draw)
+ }
+ requestAnimationFrame(draw);return o
 }
 // Whoever leaves without turning the wheel still hears what it gave
 function starWheelGone(){const w=B?.starWheel;if(w&&!w.shown){w.shown=true;setTimeout(()=>toast('The lucky wheel gave you '+w.list[w.i].name),500)}}

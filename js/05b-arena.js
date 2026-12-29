@@ -154,7 +154,7 @@ function runScene(){
 }
 function runSpawn(){
  const r=B.run,h=B.units[0]
- B.units=[h];B.index=0;h.at=0 // the hero opens every wave
+ B.units=[h];B.index=0;h.at=0;clearStacks(h) // the hero opens every wave
  runScene()
  r.queue=runWave(B.wave);r.size=r.queue.length;r.slot=0
  runFill();arenaNeeds()

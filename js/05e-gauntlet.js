@@ -44,7 +44,7 @@ function pathStart(sure){
 // The next fight stands ready behind the cards; it begins when you have turned one over.
 function pathNext(n){
  const r=B.run,h=B.units[0],b=Math.min(r.top,Math.floor((n-1)*(r.top+1)/PATH_LEN)),night=n>4,{boss,all}=arFoes(b)
- B.wave=n;B.units=[h];B.index=0;h.at=0;r.card=null;pathBadge()
+ B.wave=n;B.units=[h];B.index=0;h.at=0;clearStacks(h);r.card=null;pathBadge()
  B.isNight=night;B.landIdx=night?9:8;B.h=B.initial.slice();B.scars=[];B.dirty=true;B.lo=0;B.hi=worldW();h.y=floorAt(h.x)
  if(b!==r.biome){r.biome=b;stage=b*13+stage%13%8;world=b;B.biomeIdx=b;B.subIdx=stage%13;arenaLayout()}
  // Strength climbs from 60% to 115% of your own best. Two smaller foes share one foe's strength.

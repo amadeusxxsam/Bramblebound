@@ -113,7 +113,7 @@ const _soft=u=>u*u*(3-2*u)
 function rigDraw(c,k,im,w,h,footY,t,o){
  const R=RIGS[k];if(!R)return false
  const a=o.animKey||{x:0,dir:1};if(R.totem)return rigTotem(c,im,w,h,footY,t,o,a)
- const g=rigGait(a,R,h,t),X=x=>(x-.5)*w,Y=y=>(y-footY)*h,TAU=Math.PI*2
+ const g=rigGait(a,R,R.byW?w:h,t),X=x=>(x-.5)*w,Y=y=>(y-footY)*h,TAU=Math.PI*2
  if(R.slug){ // a wave runs along the foot of the snail; it stretches and gathers
   const n=26,iw=im.naturalWidth/n,ih=im.naturalHeight,q=t*2.1+g.p*TAU*2,am=.004+.016*g.go,s=1+Math.sin(q)*.018*(.4+g.go)
   for(let i=0;i<n;i++){const u=i/n,at=v=>X(v)*s+Math.sin(q-v*8)*am*w,x0=at(u),x1=at(u+1/n),up=Math.max(0,Math.sin(q-u*8))*.012*h*g.go,y=1+Math.sin(q-u*8)*.012;c.drawImage(im,i*iw,0,iw,ih,x0,-h*footY*y-up,x1-x0+.8,h*y)}
@@ -151,14 +151,14 @@ function rigDraw(c,k,im,w,h,footY,t,o){
  c.drawImage(P.body,-w*.5,-h*footY,w,h);c.restore()
  for(const L of P.legs)if(!L.o.far)limb(L)
  for(const m of P.arms){
-  const [x,y]=carry(X(m.at[0]),Y(m.at[1])),r=roll+M*m.amp*Math.sin(TW+m.ph*TAU)+Math.sin(t*1.6+m.ph*4)*m.amp*.12-g.air*m.amp*1.6
+  const [x,y]=carry(X(m.at[0]),Y(m.at[1])),r=roll+M*m.amp*Math.sin(TW+m.ph*TAU)+Math.sin(t*1.6+m.ph*4)*m.amp*.12-g.air*m.amp*1.6+(m.head?o.head||0:0)
   c.save();c.translate(x,y);c.rotate(r);c.translate(-X(m.at[0]),-Y(m.at[1]));put(m);c.restore()
  }
  return true
 }
 // a foot comes down
 function rigStep(a,R,dx,h){
- if(!S.fx||!B||!B.units?.includes(a)||typeof spawnSmoke!=='function')return
+ if(!S.fx||!B||!B.units?.includes(a)&&a.kind!=='husk'||typeof spawnSmoke!=='function')return
  const x=a.x+dx,y=floorAt(x),n=R.heavy||0,sand=B.arenaBg?'rgba(206,172,118,.5)':'rgba(176,164,140,.42)'
  for(let i=0;i<1+n*2;i++)spawnSmoke(x+(rand()-.5)*20,y-3,(i%2?1:-1)*(12+n*14+rand()*20),-8-n*4,4+n*3,sand,.36+n*.09,1.7)
  if(n>1){B.shake=Math.max(B.shake||0,n*1.3);if(n>2){spawnDebris(x,y,3,.45);if(typeof b2Sfx==='function')b2Sfx('stone_step')}}

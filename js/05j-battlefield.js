@@ -98,12 +98,6 @@ function arenaScar(c,sc,r,pal,al){
 }
 
 /* ---------- Shield and arrows ---------- */
-// A blue bar of its own under the health bar, with the number that is left
-function shieldBar(a,x,y){
- const n=Math.round(a.shield||0);if(n<=0){a._shMax=0;return}
- a._shMax=Math.max(a._shMax||0,n)
- rect(x-54,y,108,15,'#0b1420');rect(x-52,y+2,104*n/a._shMax,11,'#3aa5e8');rect(x-52,y+2,104*n/a._shMax,4,'#9be0ff88');textAt('◈ '+n,x,y+12,13,'#f2fcff')
-}
 function arrowBadge(){
  const u=human(actor())?actor():B.units.find(human);if(!u||!item(kitOf(u).eq[0])?.isBow)return ''
  const a=getActiveArrowType(),free=B.training||B.local,twig=a.id==='arrow_twig',n=twig?0:getArrows(a.id),all=getTotalArrows(),kinds=ARROW_CATALOG.filter(k=>getArrows(k.id)>0).length
