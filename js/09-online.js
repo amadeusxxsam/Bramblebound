@@ -14,7 +14,7 @@ const NET_URL='https://cehjyodcxjrzutckohti.supabase.co',NET_KEY='sb_publishable
 const netShown=()=>!!(NET_URL&&NET_KEY)||location.hostname==='localhost' // no button on the real page before there is a project
 const NET_VER=(document.currentScript?.src.match(/atlas(\d+)/)||[])[1]||'0'
 const NET_SECONDS=40,NET_AWAY=90,NET_HP=3,NET_STORE='bramble.room'
-const NET={code:'',id:'',host:false,link:null,up:false,peer:null,seen:0,rdy:false,live:false,passive:true,v:0,m:'',st:null,last:null,q:[],pose:null,say:'',sentAt:0,again:0,turnAt:0,until:0,hiAt:0,openAt:0}
+const NET={code:'',id:'',host:false,link:null,up:false,peer:null,seen:0,rdy:false,live:false,passive:true,v:0,m:'',st:null,last:null,q:[],pose:null,lan:false,say:'',sentAt:0,again:0,turnAt:0,until:0,hiAt:0,openAt:0}
 const netOn=()=>mode===14&&!!B&&NET.live
 const netNow=()=>performance.now()
 const netRandom=(n,abc='ABCDEFGHJKMNPQRSTUVWXYZ23456789')=>[...crypto.getRandomValues(new Uint32Array(n))].map(x=>abc[x%abc.length]).join('')
@@ -371,7 +371,7 @@ setInterval(()=>{
  if(t-NET.sentAt>1900||NET.live)if(NET.peer)netSend({t:'ping',v:NET.v,m:NET.m})
  if(!NET.peer&&!NET.host){
   if(NET.up&&t-NET.hiAt>1500)netHi()
-  if(NET.up?t-NET.upAt>15000:t-NET.openAt>45000){const c=NET.code,up=NET.up;netLeave(false);NET.say=up?`There is no open room ${c}. Ask your friend for the code again.`:'No connection to the arena. Check your internet and try again.';netDraw()}
+  if(!NET.lan&&(NET.up?t-NET.upAt>15000:t-NET.openAt>45000)){const c=NET.code,up=NET.up;netLeave(false);NET.say=up?`There is no open room ${c}. Ask your friend for the code again.`:'No connection to the arena. Check your internet and try again.';netDraw()}
   return
  }
  const quiet=(t-NET.seen)/1000

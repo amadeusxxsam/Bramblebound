@@ -194,3 +194,7 @@ https://creativecommons.org/publicdomain/zero/1.0/
 Riffscar (fonts/riffscar.regular.otf) - Letterara Studio, letterarastudio.com
 Used for the numbers and words over the battlefield. This copy is the demo: PERSONAL USE ONLY.
 Buy the commercial licence before the game is released or earns money.
+
+jsQR 1.4.0 (js/lib/jsQR.js)
+Reads QR codes for matches without internet. Copyright Cosmo Wolfe. Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Source: https://github.com/cozmo/jsQR

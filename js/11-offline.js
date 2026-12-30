@@ -41,9 +41,10 @@ function offLater(){
   return [...l.map(im=>name.get(im)),`images/ui/bg_victory_b${b}.jpg`].filter(Boolean)
  }
  const early=new Set(seq(OFF_START).flatMap(of));const late=new Set(seq(8-OFF_START).flatMap(i=>of(i+OFF_START)).filter(u=>!early.has(u)))
- // Epic and better gear as it is worn, and the arena: a new hero meets them much later
+ // Epic and better gear as it is worn, and the rest of the arena: a new hero meets them much later
  const rare=new Set(ITEM_CATALOG.filter(c=>c.tier>1).flatMap(c=>[c.setId,c.id]).filter(Boolean))
- for(const [f] of OFF.list||[])if(/arena|images\/biomes\/(land|props)-(training|hall)/.test(f)||f.startsWith('images/equip/')&&[...rare].some(id=>f.includes(id)))late.add(f)
+ const field=/arena\/(battle|hall|floor)|(land|props)-(arena|hall)/ // the field itself stays in, for matches with a friend without internet
+ for(const [f] of OFF.list||[])if(!field.test(f)&&/arena|images\/biomes\/(land|props)-training/.test(f)||f.startsWith('images/equip/')&&[...rare].some(id=>f.includes(id)))late.add(f)
  return late
 }
 async function offMissing(pack='all'){
@@ -60,7 +61,7 @@ async function offline(){
  try{
   const sum=l=>l.reduce((s,x)=>s+x[1],0),all=sum(await offMissing()),start=sum(await offMissing('start')),b=box();if(!b)return
   const pack=(k,name,say,n,cls)=>`<div class="box off-pack"><div><b>${name}</b><span>${say}</span></div>${n?btn('Download '+offMB(n),`offGet('${k}')`,cls):'<em>✓ On this device</em>'}</div>`
-  b.innerHTML=`<p class="ac-lead">What you have already seen works without internet. Take the rest with you, best over Wi-Fi.</p>${pack('start','Starter pack','The first two biomes with everything a new hero needs',start,'green')}${pack('all','The whole game','Every biome, the arena and all gear',all,start?'':'green')}`
+  b.innerHTML=`<p class="ac-lead">What you have already seen works without internet. Take the rest with you, best over Wi-Fi.</p>${pack('start','Starter pack','The first two biomes with everything a new hero needs',start,'green')}${pack('all','The whole game','Every biome, the whole arena and all gear',all,start?'':'green')}`
   b.insertAdjacentHTML('beforeend','<ul><li>Friend matches over the internet and saving online need a connection. Your progress goes online later by itself.</li><li>Tip: add the game to your home screen with the browser’s menu, then it opens like an app.</li></ul>')
  }catch{const b=box();if(b)b.innerHTML=`<p class="ac-lead">${navigator.onLine?'The list of files could not be loaded. Please try again.':'No internet right now. What you have already seen can be played.'}</p>`}
 }
