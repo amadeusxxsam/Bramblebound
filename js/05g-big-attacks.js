@@ -19,9 +19,12 @@ const BIG_ATTACKS={
  34:{name:'Queen’s Thunder',say:'Stand between the bolts',col:'#ffd23a',cry:'boss3_cast',hit:'superconduct',fall:'bolts',zones:h=>[-1,0,1].map(k=>({x:h.x+k*235,r:90}))},
  // Hexcoil: everything is struck except one circle of light
  46:{name:'Rune Judgement',say:'Reach the circle of light',col:'#a48cff',cry:'boss4_cast',hit:'boss4_slam',fall:'runes',safe:true,
-  zones(h,u){let d=rand()<.5?1:-1;if(h.x+d*340<120||h.x+d*340>worldW()-120)d=-d;return [{x:h.x+d*(265+rand()*70),r:76}]}}
+  zones(h,u){let d=rand()<.5?1:-1;if(h.x+d*340<120||h.x+d*340>worldW()-120)d=-d;return [{x:h.x+d*(265+rand()*70),r:76}]}},
+ // Rimebore: the snow gives way under the hero, wide to both sides
+ 60:{name:'The Maw Below',say:'The ground goes quiet',col:'#8feaff',cry:'boss5_idle',hit:'terrain',fall:'quake',
+  zones:h=>[{x:h.x,r:225}]}
 }
-const BIG_FITS=[4,22,34,46]
+const BIG_FITS=[4,22,34,46,60]
 const bigPlan=u=>BIG_ATTACKS[u.type]||{...BIG_ATTACKS[BIG_FITS[world%4]],col:WORLD_BIOMES[world]?.accent||'#ff9a4a'}
 const bigHurts=(b,x)=>b.plan.safe?!b.zones.some(z=>Math.abs(x-z.x)<=z.r):b.zones.some(z=>Math.abs(x-z.x)<=z.r)
 

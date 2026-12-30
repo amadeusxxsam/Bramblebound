@@ -61,7 +61,20 @@ const species=[
  ['Ossuary Caller',18,62,468,391,'Raise skulls',6,9],
  ['Skullmite',18,62,468,391,'Skull snap',6,4],
  ['Spider Egg Sac',18,62,468,391,'Hatching',6,6],
- ['Crypt Spiderling',18,62,468,391,'Fang rush',6,6]
+ ['Crypt Spiderling',18,62,468,391,'Fang rush',6,6],
+ ['Rimebore',510,493,491,457,'Burrow hunt',11,7],
+ ['Pinecone Hedgehog',18,62,468,391,'Quill storm',6,4],
+ ['Sled Weevil',18,62,468,391,'Frozen barrel',6,3],
+ ['Hoarfrost Owl-Moth',0,1,310,286,'Silent swoop',7,7],
+ ['Snowball Beetle',18,62,468,391,'Great snowball',6,4],
+ ['Glass Mantis',18,62,468,391,'Glass leap',6,7],
+ ['Glacier Tardigrade',18,62,468,391,'Ice ball roll',6,7],
+ ['Frostbell Ringer',18,62,468,391,'Cold toll',6,9],
+ ['Vent Snail',18,62,468,391,'Scalding vent',6,3],
+ ['Aurora Prism-Wisp',0,1,310,286,'Prism split',7,9],
+ ['Lantern Mole-Cricket',18,62,468,391,'Ambush',6,4],
+ ['Ice-Antler Stag',18,62,468,391,'Antler charge',6,7],
+ ['Grim Snowman',18,62,468,391,'Snowball',6,7]
 ]
 const BIOME1_STAGES=[
  [0],       // Stage 1: Thornback Bruiser
@@ -123,6 +136,21 @@ const BIOME4_STAGES=[
  [55,51],   // Stage 51: Cryptweaver Spider + Cursed Mint-Totem
  [46]       // Stage 52 (Boss): Hexcoil Warden
 ]
+const BIOME5_STAGES=[
+ [61],      // Stage 53: Pinecone Hedgehog
+ [62],      // Stage 54: Sled Weevil
+ [63,63],   // Stage 55: two Hoarfrost Owl-Moths
+ [64],      // Stage 56: Snowball Beetle
+ [65],      // Stage 57: Glass Mantis, the first night
+ [66,67],   // Stage 58 (Elite): Glacier Tardigrade + Frostbell Ringer
+ [68],      // Stage 59: Vent Snail
+ [69,69],   // Stage 60: Twin Aurora Prism-Wisps
+ [70],      // Stage 61: Lantern Mole-Cricket
+ [71,62],   // Stage 62 (Elite): Ice-Antler Stag + Sled Weevil
+ [67,63],   // Stage 63: Frostbell Ringer + Hoarfrost Owl-Moth
+ [65,70],   // Stage 64: Glass Mantis + Lantern Mole-Cricket, an ambush from two sides
+ [60]       // Stage 65 (Boss): Rimebore
+]
 // Does this stage of the map bring two foes?
 function stagePair(s){const t=BOOK_BIOMES()[Math.floor(s/13)];return t?t[s%13].length>1:s%13===5||s%13===9}
 function creatureAt(s,idx,wave,boss){
@@ -134,7 +162,8 @@ function creatureAt(s,idx,wave,boss){
   const row=table[Math.min(s%13,mode?11:12)]
   return row[Math.max(0,idx-1)%row.length]
  }
- // no table yet (biomes 5 to 8): the old creatures stand in if(boss)return [4,5,12,13][(Math.floor(s/5)+(mode===5?2:mode===6?3:0))%4]
+ // no table yet (biomes 6 to 8): the old creatures stand in
+ if(boss)return [4,5,12,13][(Math.floor(s/5)+(mode===5?2:mode===6?3:0))%4]
  if(mode&&mode!==7||s>=5)return [6,7,8,9,10,11,0,1,2,3][(s+idx-1+wave-1+(mode?mode:5))%10]
  return (s+(mode===3?wave-1:idx-1)+Math.floor(s/5))%4
 }
@@ -192,7 +221,21 @@ const MONSTER_STATS={
   56:{hp:3.28,atk:1.92,def:12,agi:-1}, // Ossuary Caller (Summoner Lich)
   57:{hp:1.16,atk:1.68,def:4,agi:6},   // Skullmite (Swarmer Skeleton)
   58:{hp:0.65,atk:1.00,def:2,agi:8},   // Spider Egg Sac (Destroyable Hatching Egg)
-  59:{hp:0.95,atk:1.78,def:3,agi:8}    // Crypt Spiderling (Fast Hatched Runner)
+  59:{hp:0.95,atk:1.78,def:3,agi:8},   // Crypt Spiderling (Fast Hatched Runner)
+  // Biome 5: Frostbell Highlands
+  60:{hp:3.90,atk:2.82,def:17,agi:1},  // Rimebore (Biome 5 Boss)
+  61:{hp:3.00,atk:2.08,def:15,agi:0},  // Pinecone Hedgehog (Heavy Vanguard)
+  62:{hp:2.65,atk:2.24,def:9,agi:1},   // Sled Weevil (Artillery on runners)
+  63:{hp:2.06,atk:2.02,def:6,agi:6},   // Hoarfrost Owl-Moth (Flying Hunter)
+  64:{hp:3.22,atk:2.18,def:14,agi:-1}, // Snowball Beetle (Armored Bruiser)
+  65:{hp:2.75,atk:2.42,def:7,agi:6},   // Glass Mantis (Elite Assassin, breaks easily)
+  66:{hp:3.50,atk:1.96,def:17,agi:-2}, // Glacier Tardigrade (Wall of Ice)
+  67:{hp:2.48,atk:2.02,def:8,agi:2},   // Frostbell Ringer (Support)
+  68:{hp:2.95,atk:2.20,def:12,agi:-1}, // Vent Snail (Siege Area Denial)
+  69:{hp:2.10,atk:2.10,def:6,agi:5},   // Aurora Prism-Wisp (Flying Disruptor)
+  70:{hp:2.85,atk:2.14,def:12,agi:2},  // Lantern Mole-Cricket (Ambusher)
+  71:{hp:2.95,atk:2.10,def:13,agi:1},  // Ice-Antler Stag (Charger)
+  72:{hp:1.30,atk:1.80,def:4,agi:4}    // Grim Snowman (Woken Scenery)
 }
 // How much harder the road gets, on top of the table above: [health, attack] of ordinary foes, then of the boss, for every biome of the map.
 // Each step is meant to be a wall until your gear has grown: the second and third biome ask for a full set of Rare gear, the fourth for four Epic pieces,
@@ -640,6 +683,19 @@ const ENEMY_3STATE={
 }
 const B3_MUZZLE={34:[1.29,.34],35:[.88,.55],36:[.52,.08],37:[.89,.65],38:[.9,.74],39:[.82,.54],40:[.87,.17],41:[.78,.2],42:[.83,.42],43:[.86,.45],44:[.93,.33],45:[.92,.74]}
 for(const k in B3_MUZZLE)ENEMY_3STATE[k].muzzle=B3_MUZZLE[k]
+// Biome 5: [file, size, light, where a shot leaves the picture]. Idle, attack and struck pose of a creature share one frame, so they need no zoom.
+{
+ const art=n=>imageOf('images/enemies/'+n+'.webp?v=atlas193')
+ const B5=[[61,'pinecone-hedgehog',470,'#c9e8b4',[.72,.33]],[62,'sled-weevil',480,'#ffc98a',[.88,.27]],[64,'snowball-beetle',560,'#6fdcff',[.86,.72]],[65,'glass-mantis',610,'#8fe9ff',[.9,.62]],[66,'glacier-tardigrade',540,'#a8ecff',[.76,.36]],
+  [67,'frostbell-ringer',470,'#7feaf2',[.86,.4]],[68,'vent-snail',540,'#ffab6a',[.52,.36]],[70,'lantern-mole-cricket',500,'#ffc56a',[.88,.24]],[71,'ice-antler-stag',580,'#7fe6f2',[.86,.28]],[72,'grim-snowman',400,'#cfeaff',[.86,.72]]]
+ for(const [k,n,scale,glowCol,muzzle] of B5)ENEMY_3STATE[k]={idle:art(n+'-idle'),attack:art(n+'-attack'),hit:art(n+'-hit'),scale,glowCol,muzzle,footY:.959}
+ Object.assign(ENEMY_3STATE[66],{curl:art('glacier-tardigrade-curl'),idle:imageOf('images/enemies/glacier-tardigrade-calm.webp?v=atlas195'),hit:imageOf('images/enemies/glacier-tardigrade-hurt.webp?v=atlas195')}) // no painted breath: the living one is drawn in 06j
+ Object.assign(ENEMY_3STATE[68],{idle:imageOf('images/enemies/vent-snail-calm.webp?v=atlas196'),hit:imageOf('images/enemies/vent-snail-hurt.webp?v=atlas196')}) // no painted steam: the living one is drawn in 06k
+ ENEMY_3STATE[63]={idle:art('hoarfrost-owl-moth-idle-strip'),idleCols:6,idleRows:4,idleFrames:24,idleFps:15,softBlend:true,flying:true,hoverY:126,attack:art('hoarfrost-owl-moth-attack'),hit:art('hoarfrost-owl-moth-hit'),atkShift:.028,scale:400,glowCol:'#cfe9ff',footY:.924,muzzle:[.9,.7]}
+ ENEMY_3STATE[69]={idle:art('aurora-prism-wisp-idle-strip'),idleCols:5,idleRows:4,idleFrames:20,idleFps:11,softBlend:true,flying:true,hoverY:132,attack:art('aurora-prism-wisp-attack'),hit:art('aurora-prism-wisp-hit'),scale:390,glowCol:'#9df5d8',footY:.9,muzzle:[.85,.52]}
+ ENEMY_3STATE[60]={idle:art('rimebore-idle-strip'),idleCols:5,idleRows:6,idleFrames:30,idleFps:13,softBlend:true,attack:art('rimebore-cast-grid'),atkCols:5,atkRows:5,atkFrames:25,atkFps:15,
+  attack2:art('rimebore-burrow-grid'),atk2Cols:5,atk2Rows:6,atk2Frames:30,atk2Fps:15,hit:imageOf('images/enemies/rimebore-hit.webp?v=atlas194'),rise:imageOf('images/enemies/rimebore-erupt-grid.webp?v=atlas194'),rage:imageOf('images/enemies/rimebore-rage.webp?v=atlas195'),scale:620,glowCol:'#8feaff',footY:.885,muzzle:[.94,.47]} // footY: it sits in the snow, not on it; see rbSeat
+}
 
 function decodeBitmask(b64,S){
  const bin=atob(b64),mask=new Uint8Array(S*S)
@@ -752,11 +808,11 @@ function petArt(c,x,y,size,t,o){
    state=(o.dbgPose==='attack2')?'attack':o.dbgPose
   }else if(!profile&&(hitPose>0.02||hit>0.12))state='hit'
   else if(!profile&&(cast>0.08||windup>0.08||atkFlag))state='attack'
-  if(!profile&&(k===34||k===46)&&o.bossAnimT>0&&!o.dbgPose&&state!=='hit')state='attack'
+  if(!profile&&(k===34||k===46||k===60)&&o.bossAnimT>0&&!o.dbgPose&&state!=='hit')state='attack'
   // the egg sac's struck pose is its hatched shell, so a hit must not show it early
   if(state==='hit'&&e3.keepShapeOnHit&&!o.dbgPose)state='idle'
   // these play their cast sheet once, timed by bossAnimT: without it (while aiming) they stay in idle
-  if(!profile&&state==='attack'&&(k===34||k===46||k===53)&&!(o.bossAnimT>0)&&!o.dbgPose)state='idle'
+  if(!profile&&state==='attack'&&(k===34||k===46||k===53||k===60)&&!(o.bossAnimT>0)&&!o.dbgPose)state='idle'
   const isP2=!profile&&(o.phase===2)&&!!e3.p2
   const srcSet=isP2?e3.p2:e3
   const glowCol=srcSet.glowCol||e3.glowCol||'#ffaa38'
@@ -765,6 +821,10 @@ function petArt(c,x,y,size,t,o){
   if(state==='hit'&&srcSet.hit?.complete&&srcSet.hit.naturalWidth){
    img=srcSet.hit
    if(!isP2&&(e3.hitFrames||1)>1){useStrip=true;frames=e3.hitFrames;gridCols=e3.hitCols||frames;gridRows=e3.hitRows||1;animFps=e3.hitFps||13}
+  }else if(state==='attack'&&o.rage5&&e3.rage?.complete&&e3.rage.naturalWidth){
+   img=profile?e3.rage:rbRageArt(e3.rage)
+  }else if(state==='attack'&&o.rise&&e3.rise?.complete&&e3.rise.naturalWidth){
+   img=e3.rise;useStrip=true;frames=30;gridCols=5;gridRows=6;animFps=15
   }else if(wantAtk2){
    img=e3.attack2
    if((e3.atk2Frames||1)>1){useStrip=true;frames=e3.atk2Frames;gridCols=e3.atk2Cols||frames;gridRows=e3.atk2Rows||1;animFps=e3.atk2Fps||16}
@@ -779,13 +839,13 @@ function petArt(c,x,y,size,t,o){
    img=e3.idle
    if((e3.idleFrames||1)>1){useStrip=true;frames=e3.idleFrames;gridCols=e3.idleCols||frames;gridRows=e3.idleRows||1;animFps=e3.idleFps||8}
   }
-  const fw=img.naturalWidth/gridCols,fh=img.naturalHeight/gridRows
+  const fw=img.naturalWidth/gridCols,fh=img.naturalHeight/gridRows,owl=!profile&&k===63&&o.animKey,wt=owl?owlBeat(o.animKey,t):t // the Owl-Moth beats its wings by its own clock
   let dir=o.dir??1
   // an attack or struck sheet starts on its first frame, not wherever the clock happens to be
   let stripT=t
   if(!profile&&o.animKey){const a=o.animKey,cur=useStrip&&state!=='idle'?img:null;if(a._stripImg!==cur){a._stripImg=cur;a._stripT0=t}if(cur)stripT=t-a._stripT0}
   // Biome 2: blend between poses, and hold still while aiming so each shot leaves from the drawn spot
-  const b2a=!profile&&o.animKey&&k>=23&&k<=59&&k!==34&&k!==46&&k!==53?o.animKey:null
+  const b2a=!profile&&o.animKey&&k>=23&&k<=72&&k!==34&&k!==46&&k!==53&&k!==60?o.animKey:null
   let swap=1,fromPose=null,calm=1
   if(b2a){
    if(b2a._petState!==state){b2a._petFrom=b2a._petState||state;b2a._petState=state;b2a._petSwapT=t}
@@ -824,11 +884,11 @@ function petArt(c,x,y,size,t,o){
    c.restore();return
   }
   if(!profile){
-   if(!e3.flying){
+   if(!e3.flying&&k!==60&&!(o.dig>0)){ // Rimebore brings its own ground along
     c.fillStyle='#140d1e77';c.beginPath();c.ellipse(0,-2,(k===34||k===46||k===53?h:w)*0.36,9,0,0,Math.PI*2);c.fill()
    }
-   if(!(e3.flying&&inAct)){
-    let gR=(k===34||k===46||k===53?h:w)*(state==='attack'?0.40:0.30)
+   if(!(e3.flying&&inAct)&&!(o.dig>0)&&!(k===60&&o.bossAnimT>0)){
+    let gR=(k===34||k===46||k===53||k===60?h:w)*(state==='attack'?0.40:0.30)
     let g=c.createRadialGradient(driftX,-h*0.44+hover,6,driftX,-h*0.44+hover,gR)
     g.addColorStop(0,glowCol+(state==='attack'?'48':isP2?'44':'2c'))
     g.addColorStop(1,glowCol+'00')
@@ -860,6 +920,7 @@ function petArt(c,x,y,size,t,o){
     sx3=1-br*0.018;sy3=1+br*0.028;rot=sin(t*1.35+k)*0.016
    }
   }
+  if(owl&&state==='idle')oy+=owlLift(o.animKey,h)
   // a creature with a skeleton breathes, ducks and sways through its own bones
   const boned=!profile&&!useStrip&&!(o.curled)&&(k===51||state==='idle')&&typeof RIGS!=='undefined'&&!!RIGS[k]&&!!o.animKey
   if(boned&&state==='idle'){sx3=1;sy3=1;rot=0}
@@ -870,6 +931,7 @@ function petArt(c,x,y,size,t,o){
   // a pose drawn smaller in its sheet is scaled back up, so the body keeps one size
   const poseZoom=p=>p==='attack'?e3.atkZoom||1:p==='hit'?e3.hitZoom||1:1
   const zoom=profile?1:poseZoom(state)
+  if(!profile&&o.animKey)o.animKey._pose={at:time,t:wt,state,ox,oy,rot,sx:sx3*zoom,sy:sy3*zoom*(1+(1-Math.abs(turn))*.07),w,h,footY:e3.footY||.96,dir:dir*turn}
   c.translate(ox,oy);if(rot)c.rotate(rot);c.scale(sx3*zoom,sy3*zoom)
   // a turn in the air is about the middle of the body; a phasing body thins into a column of light
   if(o.spin){c.translate(0,-h*.45);c.rotate(o.spin);c.translate(0,h*.45)}
@@ -878,9 +940,9 @@ function petArt(c,x,y,size,t,o){
   if(fromPose){
    const old=fromPose==='attack'?e3.attack:fromPose==='hit'?e3.hit:e3.idle
    if(old?.complete&&old.naturalWidth){
-    const n=fromPose==='idle'?e3.idleFrames||1:1,ow=old.naturalWidth/n,oh=old.naturalHeight,f=n>1?Math.floor(Math.abs(t*(e3.idleFps||8))%n):0,dh=h*poseZoom(fromPose)/zoom,dw=dh*ow/oh
+    const n=fromPose==='idle'?e3.idleFrames||1:1,nc=n>1?e3.idleCols||n:1,ow=old.naturalWidth/nc,oh=old.naturalHeight/(n>1?e3.idleRows||1:1),f=n>1?Math.floor(Math.abs(wt*(e3.idleFps||8))%n):0,dh=h*poseZoom(fromPose)/zoom,dw=dh*ow/oh
     c.globalAlpha=Math.min(1,(1-swap)*2)
-    c.drawImage(old,f*ow,0,ow,oh,-dw*.5,-dh*(e3.footY||.96),dw,dh)
+    c.drawImage(old,f%nc*ow,Math.floor(f/nc)*oh,ow,oh,-dw*.5+(fromPose==='attack'&&e3.atkShift||0)*dw,-dh*(e3.footY||.96),dw,dh)
     c.globalAlpha=Math.min(1,swap*2)
    }
   }
@@ -907,21 +969,25 @@ function petArt(c,x,y,size,t,o){
     fB=Math.min(frames-1,fA+1)
     frac=phase-fA
    }else{
-    const phase=state==='hit'?Math.min(frames-1,Math.max(0,stripT*fps)):Math.abs((state==='idle'?t:stripT)*fps)%frames
+    const phase=state==='hit'?Math.min(frames-1,Math.max(0,stripT*fps)):Math.abs((state==='idle'?wt:stripT)*fps)%frames
     fA=Math.floor(phase)
     fB=(fA+1)%frames
     frac=phase-fA
    }
+   if(k===60&&!profile&&o.animKey?._pose)o.animKey._pose.f=fA+frac
    const axA=(fA%gridCols)*fw,ayA=Math.floor(fA/gridCols)*fh
    const axB=(fB%gridCols)*fw,ayB=Math.floor(fB/gridCols)*fh
    const drawY=-h*(state==='attack'&&e3.atkFootY||e3.footY||0.96)
    if((state==='idle'||e3.blendAttack&&state==='attack'&&o.bossAnimT>0)&&e3.softBlend&&fA!==fB){
-    c.drawImage(blendCells(img,axA,ayA,axB,ayB,fw,fh,frac*frac*(3-2*frac)),0,0,fw,fh,-w*0.5,drawY,w,h)
-   }else{
+    const cell=blendCells(img,axA,ayA,axB,ayB,fw,fh,frac*frac*(3-2*frac));if(k===60&&!profile)rbBody(c,cell,0,0,fw,fh,w,h,drawY,o.animKey,t);else if(owl)owlBody(c,cell,0,0,fw,fh,w,h,drawY,o.animKey);else c.drawImage(cell,0,0,fw,fh,-w*0.5,drawY,w,h)
+   }else if(k===60&&!profile)rbBody(c,img,axA,ayA,fw,fh,w,h,drawY,o.animKey,t)
+   else if(owl&&state==='idle')owlBody(c,img,axA,ayA,fw,fh,w,h,drawY,o.animKey)
+   else{
     c.drawImage(img,axA,ayA,fw,fh,-w*0.5,drawY,w,h)
    }
-  }else if(!boned||!rigDraw(c,k,img,w,h,e3.footY||.96,t,o)){
-   c.drawImage(img,-w*0.5,-h*(e3.footY||0.96),w,h)
+  }else if(k===60&&!profile)rbBody(c,img,0,0,fw,fh,w,h,-h*e3.footY,o.animKey,t)
+  else if(!boned||!rigDraw(c,k,img,w,h,e3.footY||.96,t,o)){
+   c.drawImage(img,-w*0.5+(state==='attack'&&e3.atkShift||0)*w,-h*(e3.footY||0.96),w,h)
   }
   }
   // the Wisp-Monk pours down into its urn: everything above the rim slides in and out of sight
@@ -930,6 +996,8 @@ function petArt(c,x,y,size,t,o){
    const rim=-h*(e3.footY-.5),lx=-w*.44,ly=-h*(e3.footY-.12),lw=w*.21,lh=h*.38
    c.save();c.beginPath();c.rect(-w,rim,w*.99,h);c.rect(lx,ly,lw,lh);c.clip();drawBody();c.restore()
    if(o.sink<.999){c.save();c.beginPath();c.rect(-w,-h*1.6,w*2,h*1.6+rim);c.rect(lx,ly,lw,lh);c.clip('evenodd');c.translate(0,o.sink*h*.55);c.scale(1-o.sink*.5,1);drawBody();c.restore()}
+  }else if(o.dig>0){ // on its way into the ground or out of it: only what is above the snow shows
+   if(o.dig<.999){c.save();c.beginPath();c.rect(-w,-h*1.6,w*2,h*1.6+4);c.clip();c.translate(0,o.dig*h*.96);drawBody();c.restore()}
   }else drawBody()
   // the Sovereign eases out of her idle into a cast and back, so neither end jumps
   if(k===22&&!profile&&state==='attack'&&o.bossAnimT>0&&!o.dbgPose&&e3.idle.naturalWidth){

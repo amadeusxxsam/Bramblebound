@@ -110,11 +110,30 @@ function goalsEarn(s){
 // S.fork = {s, wares, bless}: open after the first win against an elite or boss stage, later once a day for each of them. One way can be taken.
 const forkAt=s=>[5,9,12].includes(s%13)
 function forkMake(s){
- const b=Math.floor(s/13),gear=fateGear(b),drink=['cons_heal_m','cons_stone','cons_giant','cons_calm','cons_rage_l','cons_sp_l'][Math.floor(rand()*6)],stone=b<2?['whetstone',5+b*4,400+b*300]:b<3?['sunstone',3,1300]:['astral_core',2,2200]
- const wares=[{id:stone[0],n:stone[1],g:stone[2]},{id:drink,n:3,g:CONS_BY_ID[drink].price*3}];if(gear!==undefined)wares.unshift({id:ITEM_CATALOG[gear].id,n:1,g:shopPrice(ITEM_CATALOG[gear]),gear:1})
- for(const w of wares)w.g=Math.round(w.g*.6/10)*10
+ const b=Math.floor(s/13),wares=forkWares(b)
  const bless=['might','bark','swift','bounce'];bless.splice(Math.floor(rand()*4),1)
  return {s,wares,bless}
+}
+// One ware worth having: the best rank the biome allows, dearer than at the Market. And two things he should be ashamed of.
+// Each silly one still hands over something small, and the tag says what.
+const SILLY=[
+ {k:'pebble',icon:'bramblewood_ore',name:'A Very Round Stone',say:'It is not round. He is proud of it all the same.',g:90,give:['whetstone',1]},
+ {k:'coin',icon:'ui_gold_coin',name:'One Gold Coin',say:'Polished by hand. That is why it costs twenty-five.',g:25,coin:1},
+ {k:'hat',icon:'acorn_shell',name:'Hat for a Small Head',say:'Yours is not a small head. He has checked.',g:140,give:['acorn_shell',3]},
+ {k:'umbrella',icon:'spore_cap',name:'Umbrella, Half Eaten',say:'Keeps off half the rain.',g:160,give:['spore_cap',3]},
+ {k:'lamp',icon:'lantern_glass',name:'Most of a Lantern',say:'All it needs is the rest of the lantern.',g:210,give:['lantern_glass',2]},
+ {k:'water',icon:'spring_dew',name:'Water, Wet',say:'Wet, or your money back. There is no money back.',g:120,cons:['cons_heal_s',1]},
+ {k:'candle',icon:'hive_wax',name:'Used Candle',say:'Somebody has bitten it. He says it was not him.',g:130,give:['hive_wax',2]},
+ {k:'dust',icon:'moth_dust',name:'Dust, Imported',say:'From the other side of the road.',g:75,give:['moth_dust',3]},
+ {k:'shell',icon:'find_14',name:'The Sea, in a Shell',say:'Hold it to your ear. That is him, humming.',g:180,give:['copper_shard',3]},
+ {k:'scarf',icon:'glow_silk_bolt',name:'Towel of Destiny',say:'It has dried many heroes. None of them came back for it.',g:240,give:['gossamer_silk',3]},
+ {k:'carrot',icon:'bitter_root',name:'A Snowman’s Nose',say:'The snowman was not asked.',g:110,give:['bitter_root',3]}]
+const sillyOf=k=>SILLY.find(o=>o.k===k)
+function forkWares(b){
+ const top=fateTop(b);let pick,best=-1;for(let i=0;i<40&&best<top;i++){const id=fateGear(b),c=ITEM_CATALOG[id];if(c&&c.tier>best){best=c.tier;pick=c}}
+ const good=pick?{id:pick.id,n:1,g:Math.round(shopPrice(pick)*1.3/10)*10,gear:1}:{id:b<2?'whetstone':b<3?'sunstone':'astral_core',n:b<2?6:3,g:b<2?1200:b<3?2200:5200}
+ const bag=SILLY.slice(),two=seq(2).map(()=>{const o=bag.splice(Math.floor(rand()*bag.length),1)[0];return {silly:o.k,n:1,g:Math.round(o.g*(1+b*.35)/5)*5}})
+ return [good,...two]
 }
 function forkOffer(s,first){
  if(!forkAt(s))return
@@ -125,6 +144,7 @@ let forkView=''
 function forkOpen(view=''){
  if(!S.fork)return globe()
  G.querySelector('.path-badge')?.remove();if(B){trainRestore();duoOff();B=null;ui.innerHTML='';G.className=''}
+ if(!S.fork.wares.some(w=>w.silly)){if(S.fork.wares.some(w=>w.sold))return forkLeave();S.fork.wares=forkWares(clamp(Math.floor(S.fork.s/13),0,7));save()} // a cart packed before v195
  page='fork';keys={};forkView=view;chime('page');forkDraw()
 }
 function forkDraw(still=false){
@@ -132,30 +152,33 @@ function forkDraw(still=false){
  const door=(i,icon,name,say,fn)=>`<button class="fate-card flipped open" style="--lag:${i*.12}s" onclick="${fn}"><span class="fc-inner"><span class="fc-face fc-back"></span><span class="fc-face fc-front"><span class="pc-in">${_fIco(icon,100)}<b>${name}</b><small>${say}</small></span></span></span></button>`
  let body,ask,foot=hbBtn('Walk on without choosing','forkLeave()','plain')
  if(forkView==='shop'){
-  // One ware, then the merchant shuts the cart
-  const got=f.wares.find(w=>w.sold)
+const main=f.wares[0],c=main.gear&&ITEM_BY_ID[main.id],r=c||MAT_BY_ID[main.id],odd=f.wares.slice(1),laugh=odd.some(w=>w.sold),kind=c?ITEM_TIERS[c.tier].name+' '+(c.slot?slots()[c.slot].replace(/ I+$/,'').toLowerCase():'weapon'):'Forging'
+  const set=c&&SET_CATALOG[c.setId],lines=c?[...(c.traitText?c.traitText.replace(/^(Passive|Active): /,'').split(/ · |, (?=\+)/).slice(0,3):[]),...(set?[`Two of the set: ${set.desc2.replace(/ · /g,', ')}`,`Four of the set: ${set.desc4.replace(/ · /g,', ')}`]:[])]:[r.desc]
   ask=''
-  body=`<div class="fork-shop ${got?'done':''}"><div class="fork-man">${mkKeeper()}<p class="fork-word">${got?'A fine choice. Safe roads!':'One ware for you, traveller. Choose well.'}</p></div>
-   <div class="fork-cart"><div class="fork-roof">${mkArt('awning')}</div><div class="fork-wares">${f.wares.map((w,i)=>{const c=w.gear&&ITEM_BY_ID[w.id],r=c||CONS_BY_ID[w.id]||MAT_BY_ID[w.id],full=Math.round(w.g/.6/10)*10
-   return `<article class="${w.sold?'mine':got?'gone':''}" style="--t:${c?colors[c.tier]:r.col||'#d9a456'};--lag:${i*.09}s"><i class="fork-kind">${c?ITEM_TIERS[c.tier].name+' '+(c.slot?slots()[c.slot].replace(/ I+$/,'').toLowerCase():'weapon'):CONS_BY_ID[w.id]?'Drink':'Forging'}</i><span class="fork-pic">${_fIco(w.id,124)}${w.n>1?`<b>×${w.n}</b>`:''}</span><h3>${r.name}</h3><p>${c?c.traitText?.replace(/ · /g,', ')||'From the merchant’s own chest':r.desc}</p>${w.sold?'<b class="fork-sold">Yours</b>':got?'<b class="fork-sold off">Packed away</b>':`<div class="fork-price"><s>${hbNum(full)}</s>${hbBtn(fgGold(w.g),`forkBuy(${i})`,'brass big',S.g<w.g)}</div>`}</article>`}).join('')}</div><div class="fork-plank">${mkArt('plank')}</div></div></div>`
-  foot=got?hbBtn('Walk on','forkLeave()','ember big'):hbBtn('Back to the crossroads','forkOpen()','plain big')+hbBtn('Walk on without buying','forkLeave()','plain big')
+  body=`<div class="shop5"><div class="shop5-man">${mkKeeper()}<p>${main.sold?'Take good care of it. I did, mostly.':laugh?'No refunds on that one. Now look at the good one.':'One real treasure today. The rest is… also for sale.'}</p></div>
+   <div class="shop5-cart"><div class="shop5-roof">${mkArt('awning')}</div>
+    <article class="shop5-best ${main.sold?'sold':''}" style="--t:${c?colors[c.tier]:r.col||'#d9a456'}"><span class="shop5-show">${_fIco(main.id,176)}${main.n>1?`<b>×${main.n}</b>`:''}</span><div class="shop5-text"><small>${kind}${c?', power '+c.basePower:''}</small><h2>${r.name}</h2><ul>${lines.map(x=>`<li>${x}</li>`).join('')}</ul>${main.sold?'<b class="fork-sold">Yours</b>':hbBtn('Buy '+fgGold(main.g),'forkBuy(0)','brass big',S.g<main.g)}</div></article>
+    <div class="shop5-odds"><h3>Odds and ends</h3>${odd.map((w,i)=>{const o=sillyOf(w.silly),got=o.coin?'1 gold':o.cons?CONS_BY_ID[o.cons[0]].name:`${o.give[1]} × ${MAT_BY_ID[o.give[0]].name}`
+     return `<article class="${w.sold?'sold':''}">${_fIco(o.icon,72)}<div><h4>${o.name}</h4><p>${o.say}</p><em>You get ${got}</em></div>${w.sold?'<b class="fork-sold">Yours</b>':hbBtn(fgGold(w.g),`forkBuy(${i+1})`,'plain',S.g<w.g)}</article>`}).join('')}</div>
+    <div class="shop5-plank">${mkArt('plank')}</div></div></div>`
+  foot=f.wares.some(w=>w.sold)?hbBtn('Walk on','forkLeave()','ember big'):hbBtn('Back to the crossroads','forkOpen()','plain big')+hbBtn('Walk on without buying','forkLeave()','plain big')
  }else if(forkView==='shrine'){
   ask='Choose one blessing. It counts for your next battle on the map'
   body=`<div class="path-row">${f.bless.map((k,i)=>door(i,'pc_'+k,PATH_CARDS[k].name,PATH_CARDS[k].say,`forkBless('${k}')`)).join('')}</div>`;foot=hbBtn('Back to the crossroads',"forkOpen()",'plain')
  }else{
   ask='Three ways lead on. You can take one'
   const taken=f.wares.some(w=>w.sold)
-  body=`<div class="path-row">${door(0,'ui_market','The Merchant','Three wares at 40% off. You may take one','forkOpen(\'shop\')')}${taken?'':door(1,'ui_awaken_star','The Shrine','A blessing for your next battle on the map','forkOpen(\'shrine\')')+door(2,'ui_bestiary','The Enraged Elite',`Foes with 30% more health and 15% more attack. No energy, and a sure ${odds.filter(o=>o).length>1?`piece of gear, up to ${best}`:best+' piece of gear'}`,'forkFight()')}</div>`
+  body=`<div class="path-row">${door(0,'ui_market','The Merchant','One ware worth its price, and two that are not','forkOpen(\'shop\')')}${taken?'':door(1,'ui_awaken_star','The Shrine','A blessing for your next battle on the map','forkOpen(\'shrine\')')+door(2,'ui_bestiary','The Enraged Elite',`Foes with 30% more health and 15% more attack. No energy, and a sure ${odds.filter(o=>o).length>1?`piece of gear, up to ${best}`:best+' piece of gear'}`,'forkFight()')}</div>`
  }
- show8(`<section class="ar-fest forge path fork ${still?'still':''}" style="--bg:url(../images/ui/bg_victory_b${b}.jpg)"><canvas class="fin-fx" width="1280" height="720" aria-hidden="true"></canvas><header class="ar-cloth"><h1>${forkView==='shop'?'The Merchant':forkView==='shrine'?'The Shrine':'The Crossroads'}</h1><p>${WORLD_BIOMES[b].name}, after stage ${f.s+1}</p></header><div class="fork-purse">${wallet(2)}</div>
+ show8(`<section class="ar-fest forge path fork ${forkView==='shop'?'shop':''} ${still?'still':''}" style="--bg:url(../images/ui/bg_victory_b${b}.jpg)"><canvas class="fin-fx" width="1280" height="720" aria-hidden="true"></canvas><header class="ar-cloth"><h1>${forkView==='shop'?'The Merchant':forkView==='shrine'?'The Shrine':'The Crossroads'}</h1><p>${WORLD_BIOMES[b].name}, after stage ${f.s+1}</p></header><div class="fork-purse">${wallet(2)}</div>
   <div class="fork-body">${body}</div><p class="path-ask">${ask}</p><footer class="ar-acts">${foot}</footer></section>`)
  M.querySelector('.fork').style.backgroundImage=`radial-gradient(circle at 50% 45%,transparent 25%,#0b0604c0 88%),linear-gradient(#0d090660,#0d0906a8),url(images/ui/bg_victory_b${b}.jpg)`
  pathMotes(M.querySelector('.fin-fx'));if(forkView==='shop')mkManGo()
 }
 function forkLeave(){const w=clamp(Math.floor(S.fork.s/13),0,7);S.fork=null;save();globe(w)}
 function forkBuy(i){
- const w=S.fork?.wares[i];if(!w||S.fork.wares.some(o=>o.sold)||!pay(w.g))return
- w.sold=1;if(w.gear)grantItem(w.id);else if(CONS_BY_ID[w.id])addCons(w.id,w.n);else addMat(w.id,w.n)
+ const w=S.fork?.wares[i];if(!w||w.sold||!pay(w.g))return
+ w.sold=1;if(w.silly){const o=sillyOf(w.silly);if(o.coin)S.g+=o.coin;else if(o.cons)addCons(...o.cons);else addMat(...o.give)}else if(w.gear)grantItem(w.id);else if(CONS_BY_ID[w.id])addCons(w.id,w.n);else addMat(w.id,w.n)
  questDid('buy');save();chime('coin');mkSoldAt=performance.now();forkDraw(true)
 }
 function forkBless(k){if(!S.fork)return;S.boon=k;chime('loot');toast(PATH_CARDS[k].name+' goes with you into the next battle');forkLeave()}

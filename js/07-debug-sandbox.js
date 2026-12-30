@@ -301,6 +301,7 @@
     if (typeId === 22 && typeof chime === 'function') chime('boss2_idle');
     if (typeId === 34 && typeof chime === 'function') chime('boss3_idle');
     if (typeId === 46 && typeof chime === 'function') chime('boss4_idle');
+  if (typeId === 60 && typeof chime === 'function') chime('boss5_idle');
     const spec = BIOME1_ROSTER.find(e => e.type === typeId) || BIOME1_ROSTER[0];
     const hero = B.units[0];
     if (hero) { hero.hp = hero.max; hero.rage = 100; hero.sp = hero.sta; hero.cd = {}; }

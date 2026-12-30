@@ -12,7 +12,7 @@ const ART_SIZE=typeof HTMLImageElement==='undefined'?null:Object.getOwnPropertyD
 // of graphics memory, and a phone that runs out of it leaves holes in the picture.
 const ART_PHONE=typeof matchMedia==='function'&&(matchMedia('(pointer:coarse)').matches||/Android|iPhone/.test(navigator.userAgent))&&Math.min(screen.width,screen.height)<600
 const ART_SMALL=new Set(('biomes/world-map enemies/sporewick-sovereign-idle-strip enemies/sporewick-sovereign-cast-grid enemies/sporewick-sovereign-attack2-grid enemies/honeybolt-matriarch-idle-strip enemies/honeybolt-matriarch-cast-grid enemies/honeybolt-matriarch-attack2-grid '
- +'enemies/hexcoil-warden-idle-strip enemies/hexcoil-warden-cast-grid enemies/hexcoil-warden-attack2-grid enemies/monolith-crusher-attack-grid enemies/waxguard-sentinel-march enemies/resin-crusher-march ui/market/merchant_idle ui/market/merchant_sold '
+ +'enemies/hexcoil-warden-idle-strip enemies/hexcoil-warden-cast-grid enemies/hexcoil-warden-attack2-grid enemies/monolith-crusher-attack-grid enemies/rimebore-idle-strip enemies/rimebore-cast-grid enemies/rimebore-burrow-grid enemies/rimebore-erupt-grid enemies/waxguard-sentinel-march enemies/resin-crusher-march ui/market/merchant_idle ui/market/merchant_sold '
  +'icons/sheet_materials icons/sheet_weapons1 icons/sheet_weapons2_offhands icons/sheet_armor_masks_cons icons/sheet_gloves_boots_back_jewel icons/sheet_forge_icons').split(' ').map(n=>'images/'+n+'.webp'))
 const artUrl=url=>ART_PHONE&&ART_SMALL.has(url.split('?')[0])?url.replace('images/','images/phone/'):url
 

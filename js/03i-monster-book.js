@@ -3,9 +3,9 @@
 // their own. MON_NOTES (skills and advice) and RARE_FINDS (the trophy) can follow later: without them a page shows what the game knows anyway.
 // S.book = {seen:{type:1}, kills:{type:n}, parts:{type:n}, miss:{type:n since the last rare find}, paid:{key:1}}
 
-const BOOK_BIOMES=()=>[BIOME1_STAGES,BIOME2_STAGES,BIOME3_STAGES,BIOME4_STAGES]
+const BOOK_BIOMES=()=>[BIOME1_STAGES,BIOME2_STAGES,BIOME3_STAGES,BIOME4_STAGES,BIOME5_STAGES]
 // creatures that never stand in a stage table because others call them
-const BOOK_CALLED={3:[58,59]}
+const BOOK_CALLED={3:[58,59],4:[72]}
 
 // The straw dummy of the training ground is a creature like any other, only it never gets a turn and has no page
 const DUMMY=species.push(['Straw Dummy',18,62,468,391,'Stands still',6,4])-1
@@ -25,10 +25,19 @@ const RARE_FINDS=[
  [51,'Weeping Totem Eye','It has cried the same tear for a century.'],[52,'Prayer Beads','They count themselves.'],[53,'Gravity Pebble','Smaller stones circle it.'],[54,'Last Candle','It lights the way for those who are gone.'],[55,'Widow’s Brooch','Beautiful, if you like spiders.'],
  [56,'Whispering Skull','It knows a few secrets and most of the gossip.'],[57,'Milk Skull Tooth','Its first one.'],[58,'Unhatched Pearl Egg','Best kept cold.'],[59,'Silver Spinneret','It spins the finest thread there is.'],[46,'Warden’s Hexcoil','The coil tightens when you are not careful.']
 ]
-const RARE_BY_TYPE=Object.fromEntries(RARE_FINDS.map(f=>[f[0],f])),rareId=t=>'find_'+t
+// in the order of images/icons/sheet_rare_finds2.webp (4 a row)
+const RARE_FINDS2=[
+ [61,'Evergreen Quill','It writes, and it smells of the forest.'],[62,'Brass Snow Goggles','One lens is cracked. The other has seen everything.'],[63,'Silent Feather','Drop it and you hear nothing at all.'],[64,'Heart of the Snowball','What was rolling all along.'],
+ [65,'Glass Scythe','So thin that you see through the edge.'],[66,'Ice-Shod Claw','It never slips.'],[67,'Cracked Bell Clapper','The last note is still in it.'],[68,'Ember in Ice','Neither one gives way.'],
+ [69,'Bottled Aurora','The night sky, corked.'],[70,'Miner’s Lantern','It burned under the snow for years.'],[71,'Frozen Antler','Shed in the coldest winter anyone remembers.'],[72,'Frostbell Hat','Somebody will want it back.'],
+ [60,'Rimebore’s Fang','Broken on a rock. That is how you know where to stand.']
+]
+const RARE_BY_TYPE=Object.fromEntries([...RARE_FINDS,...RARE_FINDS2].map(f=>[f[0],f])),rareId=t=>'find_'+t
 {
- const s=ICON_SHEETS.push(['images/icons/sheet_rare_finds.png?v=atlas172',10,5])-1
- RARE_FINDS.forEach(([t,name,desc],i)=>{registerMaterial({id:rareId(t),name,cat:'rare',rar:monBoss(t)?4:3,glyph:'❖',col:'#ffd766',source:species[t][0],desc});registerAtlasIcon(rareId(t),s,i%10,Math.floor(i/10))})
+ for(const [list,url,cols,rows] of [[RARE_FINDS,'images/icons/sheet_rare_finds.png?v=atlas172',10,5],[RARE_FINDS2,'images/icons/sheet_rare_finds2.webp?v=atlas194',4,4]]){
+ const s=ICON_SHEETS.push([url,cols,rows])-1
+ list.forEach(([t,name,desc],i)=>{registerMaterial({id:rareId(t),name,cat:'rare',rar:monBoss(t)?4:3,glyph:'❖',col:'#ffd766',source:species[t][0],desc});registerAtlasIcon(rareId(t),s,i%cols,Math.floor(i/cols))})
+ }
 }
 function monBoss(t){return BOOK_BIOMES().some(b=>b[b.length-1][0]===t)}
 
@@ -84,7 +93,20 @@ const MON_NOTES={
  57:['Swarmer','A small shot is plenty.',[['Skull Snap','Snaps at you.']]],
  58:['Egg','It does nothing, until it hatches.',[['Hatching','Runners crawl out.']]],
  59:['Runner','Very fast, very weak.',[['Fang Rush','Runs at you and bites.']]],
- 46:['Boss of the Wildmint Ruins','Obelisks and orbs lend it power. Break them early.',[['Rune Beam','Orbs that weaken you and drain stamina.'],['Crystal Coil','Whips the whole field with its tail.'],['Obelisk Communion','Draws lances from the stones.'],['Raise Ossuary','Calls the dead.']]]
+ 46:['Boss of the Wildmint Ruins','Obelisks and orbs lend it power. Break them early.',[['Rune Beam','Orbs that weaken you and drain stamina.'],['Crystal Coil','Whips the whole field with its tail.'],['Obelisk Communion','Draws lances from the stones.'],['Raise Ossuary','Calls the dead.']]],
+ 61:['Heavy vanguard','While it is curled up, its quills hurt you back.',[['Pine Quills','Three quick needles.'],['Quill Storm','Six needles that spread out.'],['Pinecone Curl','Two turns with a shield and thorns.'],['Cone Rain','Rams a pine until its cones come down on you.']]],
+ 62:['Artillery on runners','Keep away from the front of the sled.',[['Frozen Barrel','Bursts wide and costs you stamina.'],['Sled Ram','Races into you and pushes you back.'],['Hot Barrels','Fills two barrels at the warm spring. These burn.']]],
+ 63:['Flying hunter','You hear it once, then it is there.',[['Frost Feathers','Two icy feathers.'],['Silent Swoop','Dives at you and chills you.'],['Wing Blizzard','Snow in your eyes: your aim sways.'],['Lights Out','Blows out a lantern, then dives. Near a dark lantern creatures stay hidden: stand beside it to light it again.']]],
+ 64:['Armoured bruiser','A crater or a hill between you will not stop the ball. Distance will.',[['Packed Snow','A hard snowball.'],['Great Snowball','A huge ball that hits a wide area.'],['Snowball Push','Rolls its ball right over you.'],['Snowman Roll','A snowman in its way makes the ball twice as big.']]],
+ 65:['Elite assassin','It hits hardest of all, but glass breaks. Strike first.',[['Glass Shards','Three straight shards that crack your armour.'],['Glass Leap','Jumps at you and cracks your armour.'],['Into the Ice','Hides in ice crystals and leaps out next turn. Hit the crystals: it takes 40% more and loses the leap.']]],
+ 66:['Wall of ice','Do not waste your best shot on the frozen ball.',[['Frost Breath','A straight cloud that wind does not bend.'],['Ice Ball Roll','Rolls over you.'],['Deep Freeze','Two turns with a shield and 45% less damage, and it heals.'],['Boulder Den','Curls up beside a boulder and heals a lot.']]],
+ 67:['Support','Silence the bell before you go for the others.',[['Cold Toll','A ring of sound that drains 18 stamina and delays your turn.'],['Bell of Frost','Shields everyone around it.'],['Frostbell Choir','Every frostbell on the field answers with a shock wave.']]],
+ 68:['Siege','Steam burns for two turns. Bring a cleanse.',[['Scalding Vent','Burns you and leaves a small cloud.'],['Blinding Steam','A wide cloud that stays two turns.'],['Geyser','Plugs a spring until it bursts.'],['Steam cloud','Inside it your angle and power wander. Walk out of it.']]],
+ 69:['Flying disruptor','Its light splits in three. Do not stand where they meet.',[['Prism Split','Three coloured rays of ice.'],['Aurora Flare','Dazzles you.'],['Crystal Fan','Its beam breaks in an ice crystal and comes out threefold.']]],
+ 70:['Ambusher','Watch the ridge in the snow, not the lantern.',[['Ice Lump','A lump of ice.'],['Under the Snow','Digs under you and comes up on the other side.'],['Undermine','Tunnels under a cairn and brings the stones down on you.']]],
+ 71:['Charger','It lowers its head before it runs.',[['Boulder Hurl','A block of ice from its antlers.'],['Antler Charge','Runs you down and throws you far back.'],['Boulder Toss','Tears a boulder out of the snow and throws it.']]],
+ 72:['Woken scenery','It comes closer when you do not see it. One good shot at it while it is still a snowman ends that.',[['Snowball','Costs you stamina.'],['Snow Slam','Hops up to you and drops on you.'],['Pack Snow','Below half health it patches itself up, once.']]],
+ 60:['Boss of the Frostbell Highlands','When it goes under, run for rock.',[['Rime Orb','Ice from its throat, later three at once.'],['Burrow Hunt','Comes up beside you. Rock softens it.'],['Snow Wakes','Snowmen turn their heads.'],['The Maw Below','On a boulder or cairn its teeth break.'],['The Lights Die','Below 58% health. Then it breathes rime.']]]
 }
 const bookNote=t=>MON_NOTES[t]||['Creature',`Known for: ${species[t]?.[5]||'nothing yet'}.`,[[species[t]?.[5]||'Attack','Nothing more is written yet.']]]
 
@@ -112,7 +134,7 @@ const bookPage=t=>Math.max(0,bookPages().findIndex(p=>p.list.includes(t)))
 const sealGive=(t,k)=>{const b=1+bookPage(t)*.5+(monBoss(t)?1:0);return [{g:Math.round(200*b),xp:Math.round(80*b)},{d:Math.round(2.5*b),whetstone:Math.round(3*b),xp:Math.round(160*b)},{d:Math.round(5*b),a:Math.round(8*b),[bookPage(t)>1?'sunstone':'whetstone']:Math.round((bookPage(t)>1?1:4)*b)}][k]}
 const findGive=t=>monBoss(t)?{d:11,a:20}:{d:4,a:7}
 // The prize for a whole biome is worth what that biome is worth: its own finds and stones for that stretch of the road. Astral Cores begin with the ruins.
-const PAGE_GIVE=[{d:9,a:20,whetstone:6,mossback_heartstone:1},{d:15,a:35,whetstone:12,biolume_gland:4},{d:25,a:60,sunstone:4,royal_honeycore:3},{d:36,a:100,sunstone:5,astral_core:1}]
+const PAGE_GIVE=[{d:9,a:20,whetstone:6,mossback_heartstone:1},{d:15,a:35,whetstone:12,biolume_gland:4},{d:25,a:60,sunstone:4,royal_honeycore:3},{d:36,a:100,sunstone:5,astral_core:1},{d:48,a:130,sunstone:6,astral_core:2}]
 const pageGive=i=>PAGE_GIVE[i]||{d:36+(i-3)*12,a:100+(i-3)*30,astral_core:i-2}
 const bookPages=()=>BOOK_BIOMES().map((rows,i)=>({i,name:WORLD_BIOMES[i].name,col:WORLD_BIOMES[i].accent,list:[...new Set(rows.flat()),...(BOOK_CALLED[i]||[])].sort((a,b)=>monBoss(a)-monBoss(b))}))
 function bookDue(t){
@@ -120,7 +142,7 @@ function bookDue(t){
  if(RARE_BY_TYPE[t]&&s.paid[t+':found']&&!s.paid[t+':find'])l.push([t+':find',findGive(t)])
  return l
 }
-const pageDone=p=>p.list.every(t=>!RARE_BY_TYPE[t]||bookState().paid[t+':found'])
+const pageDone=p=>p.list.some(t=>RARE_BY_TYPE[t])&&p.list.every(t=>!RARE_BY_TYPE[t]||bookState().paid[t+':found'])
 const pageDue=p=>pageDone(p)&&!bookState().paid['page:'+p.i]
 const bookReady=()=>bookPages().reduce((n,p)=>n+p.list.reduce((m,t)=>m+bookDue(t).length,0)+(pageDue(p)?1:0),0)
 function bookClaim(t){
@@ -158,6 +180,7 @@ function bookDraw(){
   <article class="mb-left"><h2>${p.name}</h2><p class="mb-sum"><span>${met} of ${p.list.length} met</span><span>${finds} of ${p.list.length} rare finds</span></p><div class="mb-grid">${p.list.map(tile).join('')}</div>
    ${pageDue(p)?`<button class="fg-btn jade mb-claim" onclick="bookClaim('page')">Biome complete! ${qGift(pageGive(p.i))}</button>`:bookState().paid['page:'+p.i]?'<p class="mb-full">Every rare find collected</p>':`<p class="mb-full"><span>Every rare find of this biome</span>${qGift(pageGive(p.i))}</p>`}</article>
   <article class="mb-right" data-boss="${monBoss(t)?1:0}">${right}</article></section>`)
+ const r=M.querySelector('.mb-right');if(r&&r.scrollHeight>r.clientHeight+2)r.classList.add('full') // much to tell: closer lines, smaller picture
  bookArt()
 }
 // Where in its picture the creature really is, so that it fills its frame and nothing of it is cut off. A page opened straight from the disk may not look

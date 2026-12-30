@@ -87,7 +87,7 @@ const consShelf=()=>CONSUMABLE_CATALOG.slice().sort((a,b)=>CONS_ORDER.indexOf(a.
 
 /* ---------- Drinking in battle ---------- */
 // Every bad effect a hero can carry
-function cleanseUnit(u){u.poison=0;u.scorch=false;u.wither=0;u.frailty=0;u.snared=0;u.slimed=0;u.moonDust=0}
+function cleanseUnit(u){u.poison=0;u.scorch=false;u.wither=0;u.frailty=0;u.snared=0;u.slimed=0;u.moonDust=0;u.cold=0;u.frozen=0}
 const anyCd=u=>Object.values(u.cd).some(n=>n>0)
 // no: why it would be wasted now (or nothing). go: what it does.
 const DRINKS={

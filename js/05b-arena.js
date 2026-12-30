@@ -40,7 +40,7 @@ function arenaLayout(){
  B.propLayout=l.map(([n,f],j)=>({x:Math.round(W*(.045+f*.91)),w:[150,140,128,150,140,128,140,150][j],slot:100+n,b:8,j,uprooted:false}));B.propLayoutW=W
  arenaNeeds()
 }
-function arenaNeeds(){if(!B.propLayout)return;b3PlacePots(B.propLayout);r4PlaceProps(B.propLayout)}
+function arenaNeeds(){if(!B.propLayout)return;b3PlacePots(B.propLayout);r4PlaceProps(B.propLayout);r5PlaceProps(B.propLayout)}
 // Two giant banners, one at each end. The cloth is drawn in thin strips that swing with the wind.
 function drawArenaFlags(t){
  const im=arenaSheet(8);if(!im?.naturalWidth&&!im?.width)return
@@ -104,7 +104,7 @@ function runFoe({type,boss},size,slot){
  return u
 }
 // What announces a foe and what it leaves behind. Each biome sends its own: leaves, spores, honey sparks or runes.
-const ARRIVE_FX=[['#9be86a','#e9ffc4','leaf'],['#4ef2d8','#d9b3ff','spore'],['#ffb842','#fff0b8','spark'],['#8fe6ff','#e6f7ff','rune']]
+const ARRIVE_FX=[['#9be86a','#e9ffc4','leaf'],['#4ef2d8','#d9b3ff','spore'],['#ffb842','#fff0b8','spark'],['#8fe6ff','#e6f7ff','rune'],['#a8e4ff','#ffffff','snow']]
 function arriveDraw(u,t){
  const e=ENEMY_3STATE[u.type],fly=e?.flying,big=u.boss?1.65:1,b=ARENA_BIOMES().findIndex(r=>r.some(x=>x.includes(u.type))),[col,hot,kind]=ARRIVE_FX[Math.max(0,b)%ARRIVE_FX.length]
  const gy=floorAt(u.x)-4,[cx,cy]=unitCenter(u),oy=fly?cy:gy,TAU=Math.PI*2,R=92*big
@@ -202,7 +202,7 @@ function runCheck(){
 
 /* ---------- Prizes ---------- */
 // Full prizes once a day for each milestone of each mode; after that a third of the gold and EXP.
-const RUN_TOKENS={3:2,5:3,10:5,15:7,20:9,25:12,30:15,35:18},BIOME_PAY=[1,1.15,1.3,1.5]
+const RUN_TOKENS={3:2,5:3,10:5,15:7,20:9,25:12,30:15,35:18},BIOME_PAY=[1,1.15,1.3,1.5,1.7]
 const runTokens=(w,b,time)=>Math.round((RUN_TOKENS[w]||18+(w-35)/5*2)*(BIOME_PAY[b]??1.5)*(time?1.5:1))
 // What the arena's chests hold, prizes and shop alike: a little less than the Market's, and never anything Astral. From wave 35 on they are richer.
 const AR_ODDS={oak:[78,22,0,0,0],silver:[0,82,16,2,0],star:[0,0,84,16,0],top:[0,0,60,40,0]}

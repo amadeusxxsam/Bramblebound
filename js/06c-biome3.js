@@ -22,7 +22,7 @@ function b3Shot(u, cfg) {
 /* ---------- Shots ---------- */
 function drawShotTail(p) {
   const t = p.trail;
-  if (!t || t.length < 2) return;
+  if (!t || t.length < 2 || p.b5 && (p.b1Proj === 'steam' || p.b1Proj === 'frost')) return; // those two are clouds: vapourShot
   const col = p.tail || SHOT_HUE[p.b1Proj] || '#ffe28a';
   const width = Math.max(7, (p.b1Scale || 40) * 0.34);
   ctx.save();
@@ -32,9 +32,10 @@ function drawShotTail(p) {
   const n = t.length;
   for (let i = 1; i <= n; i++) {
     const f = i / n, a = t[i - 1], b = i === n ? [p.x, p.y] : t[i];
-    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-    ctx.globalAlpha = f * f * 0.30; ctx.lineWidth = width * f * 2; ctx.stroke();
-    ctx.globalAlpha = f * 0.70; ctx.lineWidth = width * f * 0.7; ctx.stroke();
+    const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]), r = Math.atan2(b[1] - a[1], b[0] - a[0]), w = width * f;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(r); // blurred light that melts into the next stretch
+    ctx.globalAlpha = f * f * 0.42; light(0, 0, l * 1.1 + w * 1.6, col, w * 1.9);
+    ctx.globalAlpha = f * 0.42; light(0, 0, l * 1.1 + w * .7, col, w * .75); ctx.restore();
   }
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -864,9 +865,7 @@ function drawBiome3Overlay(t) {
         if (x === p.x - p.rad) ctx.moveTo(x, gy); else ctx.lineTo(x, gy);
       }
       ctx.globalAlpha = 0.6 + beat * 0.4;
-      ctx.strokeStyle = '#5a1c06'; ctx.lineWidth = 9; ctx.stroke();
-      ctx.setLineDash([14, 9]); ctx.lineDashOffset = -t * 26;
-      ctx.strokeStyle = '#ff5a1e'; ctx.lineWidth = 5; ctx.stroke();
+      const a0 = ctx.globalAlpha; ctx.lineCap = 'round'; for (const [w, a, c] of [[24, .1, '#ff4a12'], [16, .14, '#ff5a1e'], [9, .22, '#ff7a2e'], [4, .5, '#ffc27a']]) { ctx.globalAlpha = a0 * a; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); }
       ctx.restore();
       light(p.x, ground - 16, 60 + beat * 30, '#ffb02e66');
     }

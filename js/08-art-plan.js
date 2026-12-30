@@ -6,8 +6,8 @@
 // The flipbooks of each class's skills (Ranger, Mage, Guardian, Healer, Bombardier, Necromancer). One that is missing here still loads when it is first drawn.
 const CLASS_REELS=[['gale_phantom'],['abszero','meteor'],['seismic_fist','seismic_shatter','monolith','bastion'],['worldtree','sprite','plague_thorns'],['cluster','rocket','napalm','turret','kamikaze','bomber'],['scythe','hollow','plague_thorns','mc_strings','mc_vortex']]
 // Creatures that call or turn into others
-const ART_HELPERS={20:[21],22:[33],32:[33],34:[45,37],44:[45],46:[58,57,59],55:[58,59],56:[57],58:[59]}
-const ART_POSES=['idle','attack','attack2','hit','walk','curl']
+const ART_HELPERS={20:[21],22:[33],32:[33],34:[45,37],44:[45],46:[58,57,59],55:[58,59],56:[57],58:[59],60:[72]}
+const ART_POSES=['idle','attack','attack2','hit','walk','curl','rise']
 const artOf=t=>{const e=ENEMY_3STATE[t];return e?[...ART_POSES.map(k=>e[k]),...ART_POSES.map(k=>e.p2?.[k])].filter(Boolean):[fauna,atlas6]}
 const artHero=job=>Object.values(HERO_RIGS[job??0]?.parts||{}).concat(HERO_RIGS[job??0]?.headCap||[])
 const artUnder=dir=>[...ART.all].filter(([url])=>url.startsWith(dir)).map(([,im])=>im)
@@ -66,7 +66,7 @@ addEventListener('keydown',e=>{if(document.getElementById('artSign')){e.stopImme
 function artStage(){
  const s=clamp(S.clears||0,0,103),b=Math.floor(s/13),sub=s%13,row=BOOK_BIOMES()[b]?.[sub]
  const types=[...new Set((row||[0]).flatMap(t=>[t,...(ART_HELPERS[t]||[])]))]
- return [...artHero(S.job),WORLD_MAP_IMG,(sub>=(b===3?4:8)?BIOME_NIGHT_BG_ARTS:BIOME_BG_ARTS)[b],BIOME_LAND_ARTS[b],BIOME_PROP_ARTS[b],imageOf(`images/ui/bg_victory_b${b}.jpg`),...types.flatMap(artOf),...Object.values(vfxSheets)].filter(Boolean)
+ return [...artHero(S.job),WORLD_MAP_IMG,(sub>=(b===3||b===4?4:8)?BIOME_NIGHT_BG_ARTS:BIOME_BG_ARTS)[b],BIOME_LAND_ARTS[b],BIOME_PROP_ARTS[b],imageOf(`images/ui/bg_victory_b${b}.jpg`),...types.flatMap(artOf),...Object.values(vfxSheets)].filter(Boolean)
 }
 const artVillage=()=>artWarm([...artStage(),...artReels(S.classes||[0])])
 {

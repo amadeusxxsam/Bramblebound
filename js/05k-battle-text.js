@@ -67,7 +67,8 @@ const ST_INFO={
  regrow:['Regrowth',1,'Heals at the start of each turn'],strength:['Strength',1,'Attacks hit harder this turn'],overclock:['Overclock',1,'5% more damage for each stack'],tally:['Reaper\'s tally',1,'More damage for every kill, up to 5'],aim:['Sure aim',1,'Better chance of a critical hit'],swift:['Swift shot',1,'The next shot flies faster'],
  vampire:['Vampire',1,'Attacks heal this turn'],thorns:['Thorns',1,'Attackers are hurt too'],purity:['Purity',1,'Bad effects cannot take hold'],calm:['Still air',1,'No wind'],dew:['Dew bubble',1,'A bubble softens hits'],curl:['Iron curl',1,'Rolled up behind iron plates'],
  poison:['Poison',0,'Loses health every turn'],burn:['Burn',0,'Loses health every turn'],wither:['Wither',0,'Healing is halved, defense is lower'],frailty:['Frailty',0,'Takes more damage'],mind:['Mind control',0,'Does not fight for its own side'],snared:['Snared',0,'Cannot walk'],webbed:['Webbed',0,'Cannot walk'],
- slimed:['Slimed',0,'Walks slowly'],dazzled:['Dazzled',0,'The aim sways'],spore:['Spore mark',0,'Bursts when hit again'],sun:['Sun mark',1,'The next critical hit burns brighter'],slowed:['Slowed',0,'The next turn comes later']
+ slimed:['Slimed',0,'Walks slowly'],dazzled:['Dazzled',0,'The aim sways'],spore:['Spore mark',0,'Bursts when hit again'],sun:['Sun mark',1,'The next critical hit burns brighter'],slowed:['Slowed',0,'The next turn comes later'],
+ cold:['Cold',0,'At 5 you freeze for a turn. Warm up beside a lit lantern'],frozen:['Frozen',0,'Half stamina and short steps this turn']
 }
 // [key, strength to print, turns to show as dots]
 function statusOf(a){
@@ -76,15 +77,17 @@ function statusOf(a){
  on('regrow',a.regen>0,'',a.regen);on('strength',a.sapBoost>0,'+'+Math.round((a.sapBoost||0)*100));on('overclock',a.overclock>0,a.overclock);on('tally',a.tallyStacks>0,a.tallyStacks);on('aim',a.tempCrit>0,'+'+Math.round((a.tempCrit||0)*100));on('swift',a.velBoost>1)
  on('vampire',a.vamp>0);on('thorns',a.thornSkin>0||a.thornGuard>0,'',Math.max(a.thornSkin||0,a.thornGuard||0));on('purity',a.immune>0,'',a.immune);on('calm',a.calm>0,'',a.calm);on('sun',a.solarMark)
  on(a.scorch?'burn':'poison',a.poison>0,a.dot||6,a.poison);on('wither',a.wither>0,'',a.wither);on('frailty',a.frailty>0,'',a.frailty);on('mind',a.mindControl>0,'',a.mindControl);on(a._snareKind==='web'?'webbed':'snared',a.snared>0,'',a.snared)
- on('slimed',a.slimed>0,'',a.slimed);on('dazzled',a.moonDust>0,'',a.moonDust);on('spore',a.sporeMark>0,'',a.sporeMark);on('slowed',a._slow>0)
+ on('slimed',a.slimed>0,'',a.slimed);on('dazzled',a.moonDust>0,'',a.moonDust);on('spore',a.sporeMark>0,'',a.sporeMark);on('slowed',a._slow>0);on('cold',a.cold>0,a.cold);on('frozen',a.frozen>0)
  return l
 }
+// states without a cell on the painted sheet borrow an item's picture
+const ST_ITEM={cold:'find_65',frozen:'find_68'}
 const GOOD_RIM='#f0c65a',BAD_RIM='#e8504e'
 function stChip(key,n,turns,x,y,s,al,c=ctx){
  if(!(s>.5))return;const good=ST_INFO[key]?.[1],rim=good?GOOD_RIM:BAD_RIM,r=s/2;c.save();c.globalAlpha*=al;c.translate(x,y)
  c.beginPath();c.roundRect(-r,-r,s,s,s*.27);c.fillStyle='#150b18';c.fill()
  const g=c.createLinearGradient(0,-r,0,r);g.addColorStop(0,good?'#6b5834':'#a4485a');g.addColorStop(1,good?'#332824':'#4d1a30');c.beginPath();c.roundRect(-r+2,-r+2,s-4,s-4,s*.22);c.fillStyle=g;c.fill();c.strokeStyle=rim;c.lineWidth=2;c.stroke()
- stIcon(ST[key],0,-.5,s*.9,c)
+ ST[key]!=null?stIcon(ST[key],0,-.5,s*.9,c):itemIcon(ST_ITEM[key],0,-.5,s*.92,c)
  if(turns>0)for(let i=0;i<turns;i++){const px=(i-(turns-1)/2)*6.4;c.beginPath();c.arc(px,r+5,3.2,0,7);c.fillStyle='#150b18';c.fill();c.beginPath();c.arc(px,r+5,2.1,0,7);c.fillStyle=rim;c.fill()}
  c.restore()
 }
@@ -220,8 +223,8 @@ function popNum(v,kind,d,from){
  }
  const [x,y]=popBody(v),src=from&&from!==v?from.x:B.magic?v.x-(actor()?.dir||1):actor()&&actor()!==v?actor().x:v.x+1,dir=src>v.x?-1:1
  let slot=0;while(l.some(p=>!p.word&&!p.crumb&&p.v===v&&p.slot===slot&&p.t<p.life-.2))slot++
- const p={v,kind,group,d,n:1,t:0,gap:0,beat:0,life:kind==='crit'?1.5:1.2,x,y,dir,slot,seed:Math.random()*6};l.push(p)
- if(S.fx&&kind==='crit')spawnSparks?.(x,y,'#ffc84a',16,330)
+ const p={v,kind,group,d,n:1,t:0,gap:0,beat:0,life:kind==='crit'?1.5:1.2,x,y,dir,slot,seed:Math.random()*6,cold:!!from&&isB5(from)};l.push(p)
+ if(S.fx&&kind==='crit')spawnSparks?.(x,y,p.cold?'#bfe8ff':'#ffc84a',p.cold?9:16,p.cold?210:330)
  return p
 }
 function popsStep(dt){
@@ -257,7 +260,7 @@ function drawPops(t){
   p.X=p.x+tx*e*k;p.Y=p.y+(ty*e-hop-(1-out)*16-Math.max(0,p.t-.42)*9)*k
   const big=p.kind==='crit'?1:Math.min(1.32,1+(p.n-1)*.06),punch=p.t<.12?.35+1.05*(p.t/.12):1+.4*Math.exp(-(p.t-.12)*10)*Math.cos((p.t-.12)*20),sc=k*big*(punch+p.beat*.3),txt=(p.kind==='heal'?'+':'')+p.d
   ctx.save();ctx.globalAlpha=out
-  if(p.kind==='crit'&&S.fx){const b=clamp(p.t/.16,0,1),fade=clamp(1-(p.t-.25)/.7,0,1);critStar(p.X,p.Y,(58+b*26)*k,p.seed+t*.8,fade*out)}
+  if(p.kind==='crit'&&S.fx){const b=clamp(p.t/.16,0,1),fade=clamp(1-(p.t-.25)/.7,0,1);critStar(p.X,p.Y,(58+b*26)*k,p.seed+t*.8,fade*out,p.cold)}
   const s=btSprite(txt,st),side=p.kind==='shield'?ST.shield:p.kind==='poison'?ST.poison:p.kind==='burn'?ST.burn:p.kind==='heal'?ST.regrow:null
   ctx.translate(p.X,p.Y);ctx.rotate(p.dir*.05*(1-e)*3);ctx.scale(sc,sc);if(side!=null)stIcon(side,-s.tw/2-15,0,30)
   btDraw(txt,0,0,st)
@@ -268,8 +271,9 @@ function drawPops(t){
  ctx.globalAlpha=1
 }
 // The burst of light behind a critical hit
-function critStar(x,y,r,rot,al){
+function critStar(x,y,r,rot,al,cold){
  if(al<=0)return
+ if(cold){const a=ctx.globalAlpha;ctx.globalAlpha=a*al*.6;light(x,y,r*1.25,B.isNight?'#7fb4d8':'#a8dcf6');for(let i=0;i<8;i++){const b=rot*.35+i*Math.PI/4,d=r*(.75+.25*Math.sin(i*2.7));ctx.globalAlpha=a*al*.85;fxFlake(x+Math.cos(b)*d,y+Math.sin(b)*d*.8,6+i%3*2,'#d4f2ff',b*2)}ctx.globalAlpha=a;return} // a cold blow has a breath of frost behind it
  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha*=al*.85;ctx.translate(x,y);light(0,0,r*.95,'#ff962e88')
  ctx.rotate(rot*.35);for(let i=0;i<10;i++){const l=r*(i%2?.72:1.08),w=i%2?.075:.12;ctx.rotate(Math.PI/5);const g=ctx.createLinearGradient(0,0,l,0);g.addColorStop(0,'#ffe07a');g.addColorStop(.5,'#ff9a2ecc');g.addColorStop(1,'#ff6a1e00');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(l,-l*w);ctx.lineTo(l,l*w);ctx.fill()}
  ctx.restore()

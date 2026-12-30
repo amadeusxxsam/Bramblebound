@@ -85,8 +85,7 @@ function r4StepDebris(dt) {
   }
   B.r4Debris = B.r4Debris.filter(d => !d.dead);
 }
-function r4Piece(slot, sx, sy, x, y, size, ang) {
-  const im = BIOME_PROP_ARTS[3];
+function r4Piece(slot, sx, sy, x, y, size, ang, im = BIOME_PROP_ARTS[3]) {
   if (!im?.naturalWidth) return;
   const cw = im.naturalWidth / 4, ch = im.naturalHeight / 2;
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
@@ -148,14 +147,16 @@ function r4Hit(u, t, mul, tag, col) {
   const def = t.wither > 0 ? t.def * 0.75 : t.def;
   damage(t, Math.max(12, Math.round(mitigateDef(u.atk * mul, def))), u);
   label(t, tag, col, true);
-  burst(t.x, t.y - 48, col, 22);
-  B.fx.push({ ring: 90, life: 0.34, max: 0.34, x: t.x, y: t.y - 48, col, vx: 0, vy: 0 });
+  if (isB5(u)) col = '#cfeaf8'; // cold blows are cold, whatever the name of the move is coloured
+  burst(t.x, t.y - 48, col, isB5(u) ? 10 : 22);
+  if (!isB5(u)) B.fx.push({ ring: 90, life: 0.34, max: 0.34, x: t.x, y: t.y - 48, col, vx: 0, vy: 0 });
   B.shake = S.fx ? 12 : 0;
   triggerHitstop(48);
 }
 function r4Knock(t, dir, dist) {
   let to = clamp(t.x + dir * dist, 40, worldW() - 40);
   if (isLavaAt(to)) to = t.x;
+  t._slide = (t._slide || 0) + t.x - to; // seen sliding there, not jumping
   t.x = to; t.y = floorAt(to); t._seenX = to;
 }
 function r4Exec(u, intent) {
@@ -474,8 +475,7 @@ function r4Glow(x, y, r, col, a) {
 // a flat turning circle of rune marks
 function r4Circle(x, y, rx, ry, col, t, a) {
   ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.fillStyle = col;
-  ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, rx * 0.74, 0, Math.PI * 2); ctx.stroke();
+  fxHalo(0, 0, rx, rx, rx * .08, col); ctx.globalAlpha = a * .5; fxHalo(0, 0, rx * .74, rx * .74, rx * .05, col); ctx.globalAlpha = a;
   ctx.font = Math.round(rx * 0.17) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const glyphs = 'ᚠᚢᚦᚨᚱᚲᛃᛇᛉᛊᛏᛒᛖᛗ';
   for (let k = 0; k < 14; k++) { const q = t + k * Math.PI / 7; ctx.save(); ctx.translate(Math.cos(q) * rx * 0.87, Math.sin(q) * rx * 0.87); ctx.rotate(q + Math.PI / 2); ctx.fillText(glyphs[k], 0, 0); ctx.restore(); }
@@ -494,7 +494,7 @@ function r4Stream(x0, y0, x1, y1, col, t, a, wide = 7) {
   const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 70;
   const at = p => [(1 - p) * (1 - p) * x0 + 2 * (1 - p) * p * mx + p * p * x1, (1 - p) * (1 - p) * y0 + 2 * (1 - p) * p * my + p * p * y1];
   ctx.lineCap = 'round';
-  for (const [w, al, c] of [[wide * 2.4, 0.16, col], [wide, 0.34, col], [wide * 0.3, 0.85, '#f2ffff']]) {
+  for (const [w, al, c] of [[wide * 3.4, 0.08, col], [wide * 2.4, 0.1, col], [wide * 1.6, 0.14, col], [wide, 0.18, col], [wide * 0.5, 0.26, '#d6fbff']]) {
     ctx.globalAlpha = al * a; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
   }
   for (let k = 0; k < 7; k++) { const p = (t * 0.9 + k / 7) % 1, [x, y] = at(p); ctx.globalAlpha = a; fxDot(x + Math.sin(t * 9 + k) * 5, y, 3.4, 3.4, '#e8ffff'); }
@@ -698,8 +698,8 @@ function r4Field(t) {
     if (u.type === 49) r4Wing(u, t);
     r4CastFlourish(u, t);
   }
-  for (const d of B.r4Debris || []) r4Piece(d.slot, d.sx, d.sy, d.x, d.y, d.size, d.spin * d.t);
 }
+const r4DebrisDraw = () => { for (const d of B.r4Debris || []) r4Piece(d.slot, d.sx, d.sy, d.x, d.y, d.size, d.spin * d.t); }; // drawn before the night falls over the picture, see 06j
 
 /* ---------- Night: every creature carries its own light, the Warden most of all ---------- */
 // [across, down] on the drawn sheet, radius as a share of height

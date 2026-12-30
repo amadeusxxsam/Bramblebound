@@ -120,34 +120,50 @@ const fxGlint=(x,y,r,col,rot=0)=>_fxStamp('glint',x,y,r,r,col,rot,1)
 const fxFlake=(x,y,r,col,rot=0)=>_fxStamp('flake',x,y,r,r,col,rot,1.2)
 const fxBubble=(x,y,r,col)=>_fxStamp('bubble',x,y,r,r,col,0,1.07)
 function fxDisc(x,y,r){if(typeof ctx.fillStyle==='string')fxDot(x,y,r,r,ctx.fillStyle);else{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}}
+// Marks of light. Nothing here has an edge: each is a blurred glow, painted once per colour and stretched to size.
+// fxHalo = a blurred ring, w its thickness. fxCrescent = a blurred bow, open at both ends. fxStreak = a blurred trail between two points.
+const _haloSizes=[.05,.1,.18,.3,.5]
+function _haloInk(v,b,cut){
+ const key='h'+b+(cut?'c':'')+(v[0]>>3)+'.'+(v[1]>>3)+'.'+(v[2]>>3);let cv=_fxInks.get(key);if(cv)return cv
+ const N=b?128:192,m=N/2,R=m*.66,sg=_haloSizes[b]*R,q=(cv=document.createElement('canvas')).getContext('2d');cv.width=cv.height=N
+ const g=q.createRadialGradient(m,m,0,m,m,m),hot=fxMix(v,FX_WHITE,.55)
+ for(let i=0;i<=40;i++){const r=i/40*m,d=(r-R)/sg,core=Math.exp(-d*d*1.6),glow=Math.exp(-Math.abs(d)*.9)*.34,a=Math.min(1,core*.8+glow)*Math.min(1,(1-i/40)*5);g.addColorStop(i/40,fxCss(fxMix(v,hot,core),a.toFixed(3)))}
+ q.fillStyle=g;q.fillRect(0,0,N,N)
+ if(cut){q.globalCompositeOperation='destination-in';const k=q.createLinearGradient(m,0,N,0);k.addColorStop(0,'#0000');k.addColorStop(.12,'#0000');k.addColorStop(.62,'#000');q.fillStyle=k;q.fillRect(0,0,N,N)}
+ if(_fxInks.size>420)_fxInks.clear();_fxInks.set(key,cv);return cv
+}
+function fxHalo(x,y,rx,ry,w,col,rot=0,cut=false){
+ if(!(rx>0&&ry>0))return;const v=fxColor(col),t=w*1.15/rx;let b=0;while(b<4&&_haloSizes[b]<t*.8)b++
+ const a=ctx.globalAlpha,W=rx/.66,H=ry/.66,im=_haloInk(v,b,cut);ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.globalAlpha=a*v[3];ctx.imageSmoothingEnabled=true;ctx.drawImage(im,-W,-H,W*2,H*2);ctx.restore()
+}
+const fxCrescent=(x,y,r,w,col,ang)=>fxHalo(x,y,r,r,w,col,ang,true)
+function fxStreak(x1,y1,x2,y2,w,col){const l=Math.hypot(x2-x1,y2-y1);if(l>.5)fxDot((x1+x2)/2,(y1+y2)/2,l*.42,w,col,Math.atan2(y2-y1,x2-x1))}
 // turn: where a dashed ring starts, so that dashes can run round it
 function fxRing(x,y,rx,ry=rx,rot=0,turn=0){
  rx=Math.max(1,rx);ry=Math.max(.6,ry)
- const col=ctx.strokeStyle,w=ctx.lineWidth,dash=ctx.getLineDash(),whole=()=>{ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2)}
+ const col=ctx.strokeStyle,w=ctx.lineWidth,dash=ctx.getLineDash()
  ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot)
- if(typeof col!=='string'){whole();ctx.stroke();ctx.restore();return}
- const v=fxColor(col),rgb=fxCss(v,1),a=ctx.globalAlpha*v[3],flat=ry<rx*.55,run=time*(flat?1.5:1.1)
- ctx.shadowBlur=0;ctx.setLineDash([]);ctx.strokeStyle=rgb;whole();for(const [k,q] of [[7.5,.035],[5.6,.045],[4.1,.06],[2.9,.085],[1.9,.12]]){ctx.lineWidth=w*k;ctx.globalAlpha=a*q;ctx.stroke()}
- if(dash.length){ctx.globalAlpha=a;ctx.lineWidth=w*.85;ctx.setLineDash(dash);ctx.lineDashOffset=-turn*(rx+ry)/2;whole();ctx.stroke();ctx.restore();return}
- // the band is wider on one side: on the ground the near side, else a side that slowly moves round
- const h=Math.min(w*.62,rx*.5,ry*.5),ox=flat?0:cos(run)*h*.75,oy=flat?-h*.6:sin(run)*h*.75
- ctx.globalAlpha=a*.92;ctx.fillStyle=rgb;ctx.beginPath();ctx.ellipse(0,0,rx+h,ry+h*(flat?.8:1),0,0,Math.PI*2);ctx.moveTo(ox+rx-h*.5,oy);ctx.ellipse(ox,oy,Math.max(.1,rx-h*.5),Math.max(.1,ry-h*.5),0,0,Math.PI*2);ctx.fill('evenodd')
- if(rx>13){ // three streaks of light run along it
-  ctx.globalCompositeOperation='lighter';ctx.strokeStyle=fxCss(fxMix(v,FX_WHITE,.72),1);ctx.lineWidth=w*.7
-  for(let k=0;k<3;k++)for(let s=0;s<5;s++){ctx.globalAlpha=a*(s+1)*.17;const b=run*1.6+k*2.094+s*.15;ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,b,b+.17);ctx.stroke()}
+ if(typeof col!=='string'){ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.stroke();ctx.restore();return}
+ const v=fxColor(col),a=ctx.globalAlpha,flat=ry<rx*.55,run=time*(flat?1.5:1.1);ctx.shadowBlur=0;ctx.setLineDash([])
+ if(dash.length){ // soft lights that run round it
+  ctx.globalAlpha=a*.4;fxHalo(0,0,rx,ry,w*2,col);const n=clamp(Math.round(Math.PI*(rx+ry)/((dash[0]||8)+(dash[1]??dash[0]??8))),4,48),l=Math.PI*(rx+ry)/n*.24
+  ctx.globalAlpha=a*.8;for(let k=0;k<n;k++){const b=turn+k/n*Math.PI*2;fxDot(cos(b)*rx,sin(b)*ry,Math.max(l,w),w*.9,col,Math.atan2(cos(b)*ry,-sin(b)*rx))}ctx.restore();return}
+ ctx.globalAlpha=a*.95;fxHalo(0,0,rx,ry,w*1.3,col)
+ if(rx>13){ // three gleams wander along it
+  ctx.globalCompositeOperation='lighter';const hot=fxCss(fxMix(v,FX_WHITE,.6),v[3]);ctx.globalAlpha=a*.5
+  for(let k=0;k<3;k++){const b=run*1.6+k*2.094;fxDot(cos(b)*rx,sin(b)*ry,Math.max(w,rx*.17),w*.9,hot,Math.atan2(cos(b)*ry,-sin(b)*rx))}
  }
- if(flat&&rx>38){const q=w*3.4;ctx.globalCompositeOperation='source-over';ctx.strokeStyle=rgb;ctx.globalAlpha=a*.42;ctx.lineWidth=w*1.5;ctx.setLineDash([2.2,rx>90?13:9]);ctx.lineDashOffset=-time*16;ctx.beginPath();ctx.ellipse(0,0,Math.max(1,rx-q),Math.max(.6,ry-q*ry/rx),0,0,Math.PI*2);ctx.stroke()}
  ctx.restore()
 }
 function fxArc(x,y,r,a0,a1){
  const col=ctx.strokeStyle,w=ctx.lineWidth,span=a1-a0;r=Math.max(1,r)
  if(Math.abs(span)>6.2){fxRing(x,y,r,r,0,a0);return}
- if(typeof col!=='string'||ctx.getLineDash().length){ctx.beginPath();ctx.arc(x,y,r,a0,a1);ctx.stroke();return}
- const v=fxColor(col),rgb=fxCss(v,1),n=Math.ceil(Math.abs(span)*7)+8,a=ctx.globalAlpha*v[3]
- ctx.save();ctx.translate(x,y);ctx.shadowBlur=0;ctx.lineCap='round'
- const band=(put,inn)=>{ctx.beginPath();for(let i=0;i<=n*2;i++){const j=i<=n?i:n*2-i,t=a0+span*j/n,q=r+(i<=n?put:-inn)*Math.pow(Math.sin(Math.PI*j/n),.8);ctx.lineTo(cos(t)*q,sin(t)*q)}ctx.closePath();ctx.fill()}
- ctx.fillStyle=rgb;for(const [k,q] of [[2.2,.04],[1.75,.06],[1.35,.09],[1,.14]]){ctx.globalAlpha=a*q;band(w*k,w*k)}ctx.globalAlpha=a*.95;band(w*.6,w*.7)
- ctx.globalCompositeOperation='lighter';ctx.fillStyle=fxCss(fxMix(v,FX_WHITE,.75),1);ctx.globalAlpha=a*.6;band(w*.42,-w*.02);ctx.restore()
+ if(typeof col!=='string'){ctx.beginPath();ctx.arc(x,y,r,a0,a1);ctx.stroke();return}
+ // overlapping strokes of a soft brush, fading towards both ends
+ const n=clamp(Math.ceil(Math.abs(span)*r/Math.max(5,w*1.6)),5,26),l=Math.abs(span)*r/n,a=ctx.globalAlpha
+ ctx.save();ctx.shadowBlur=0;ctx.setLineDash([])
+ for(const [k,q] of [[2.1,.2],[.8,.55]])for(let i=0;i<n;i++){const f=(i+.5)/n,t=a0+span*f,e=Math.sin(Math.PI*f);ctx.globalAlpha=a*q*e;fxDot(x+cos(t)*r,y+sin(t)*r,Math.max(l*.95,w*.7),w*k*(.35+.65*e),col,t+Math.PI/2)}
+ ctx.restore()
 }
 function fxRock(x,y,s,col,rot=0){
  const v=fxColor(col),pts=[[-1,-.1],[-.55,-.68],[.2,-.78],[.92,-.3],[.86,.34],[.2,.72],[-.66,.6]]
@@ -254,7 +270,7 @@ const WORLD_BIOMES=[
   center:[55,49],labelPos:[55,30],bossName:'Hexcoil Warden',
   nodes:[[49,47],[51,53],[54,57],[58,56],[62,53],[60,48],[56,47],[53,43],[51,38],[55,36],[58,41],[55,44],[52,48]]},
  {id:'frost',name:'Frostbell Highlands',sub:'Aurora Glacial Peaks',accent:'#7ce8ff',particle:'snow',pCol:['#ffffff','#9ef6ff'],dir:1,
-  center:[23,28],labelPos:[22,10],bossName:'Lunaflutter Queen',
+  center:[23,28],labelPos:[22,10],bossName:'Rimebore',
   nodes:[[30,36],[26,38],[21,41],[16,38],[13,33],[17,29],[22,31],[27,29],[31,26],[27,22],[21,23],[17,20],[23,16]]},
  {id:'coral',name:'Coral Tide Isles',sub:'Moonlit Reef Archipelago',accent:'#3ce6c8',particle:'mist',pCol:['#78fff0','#ffd88a'],dir:-1,
   center:[71,72],labelPos:[72,89],bossName:'Reefclaw Leviathan',
@@ -277,8 +293,8 @@ const NODE_MOODS=[
  {name:'🌙 Nocturnal Sanctum',bgTint:'rgba(8,6,22,0.34)',landTint:'rgba(12,10,36,0.44)',zoom:1.10,flip:true,night:true}
 ]
 function getNodeMood(bIdx,sub){
- // the Wildmint Ruins are mostly walked after dark
- const dusk=bIdx===3?4:8
+ // the Wildmint Ruins and the Frostbell Highlands are mostly walked after dark
+ const dusk=bIdx===3||bIdx===4?4:8
  if(sub>=dusk)return NODE_MOODS[3+(sub-dusk)%5]
  return NODE_MOODS[sub%3]
 }
@@ -399,7 +415,15 @@ const BIOME_PROP_FX=[
  ]
 ]
 
-function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed){
+// The same sheet without its lights, for lanterns that have been blown out
+const _dimSheets=new Map()
+function dimSheet(im){
+ let c=_dimSheets.get(im);if(c)return c
+ c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const q=c.getContext('2d')
+ q.drawImage(im,0,0);q.globalCompositeOperation='saturation';q.fillStyle='#6d7480';q.fillRect(0,0,c.width,c.height);q.globalCompositeOperation='multiply';q.fillStyle='#8296b4';q.fillRect(0,0,c.width,c.height);q.globalCompositeOperation='destination-in';q.drawImage(im,0,0)
+ _dimSheets.set(im,c);return c
+}
+function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed,out=false){
  let sheet=B.arenaBg?arenaSheet(bIdx):BIOME_PROP_ARTS[bIdx]
  if(!sheet||!sheet.complete||!sheet.naturalWidth){
   if(!artDone(sheet))return // on its way
@@ -407,6 +431,7 @@ function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed){
   return
  }
  let fx=(BIOME_PROP_FX[bIdx]&&BIOME_PROP_FX[bIdx][slot])||{}
+ if(out){sheet=dimSheet(sheet);fx={sc:fx.sc,sway:fx.sway}}
  w=Math.round(w*(fx.sc||1.0))
  const cell=(sheet.naturalWidth||sheet.width)/4
  let sx=(slot%4)*cell,sy=Math.floor(slot/4)*cell
@@ -554,6 +579,7 @@ function drawBiomeProp(bIdx,slot,x,y,w,flip,t,seed){
  ctx.scale(scx*vScX,scy*vScY)
  ctx.drawImage(sheet,sx,sy,cell,cell,-w*0.5,-w*0.97,w,w)
  ctx.restore()
+ ph.at={x:px,y:py,r:slopeAng+ang+ph.ang,sx:scx*vScX,sy:scy*vScY,w} // so that eyes and lights can sway with it
  // Laser scorch ember glow decay when sliced by Piercing Laser
  if((ph.scorch||0)>0.02){
   ph.scorch=Math.max(0,ph.scorch-dt*0.75)
@@ -946,6 +972,7 @@ function landscape(t){
   }
   if(typeof b3PlacePots==='function')b3PlacePots(layout)
    if(typeof r4PlaceProps==='function')r4PlaceProps(layout)
+   if(typeof r5PlaceProps==='function')r5PlaceProps(layout)
   B.propLayout=layout;B.propLayoutW=W
  }
  if(B.run||duelOn())drawArenaFlags(t)
@@ -966,7 +993,7 @@ function landscape(t){
    ctx.save();ctx.translate(x,y-half*(1-p*0.3));ctx.rotate(pl.fall.dir*p*Math.PI/2+(pl.x-(pl.fall.x0??(pl.fall.x0=pl.x)))/(half*1.6)*(p>=1?1:0));ctx.translate(-x,-(y-half))
    drawBiomeProp(bIdx,slot,x,y,w,(j+sub)%2===0?-1:1,t,j*1.73+sub);ctx.restore();continue
   }
-  drawBiomeProp(bIdx,slot,x,y,w,(j+sub)%2===0?-1:1,t,j*1.73+sub)
+  drawBiomeProp(bIdx,slot,x,y,w,(j+sub)%2===0?-1:1,t,j*1.73+sub,!!pl.out)
  }
 }
 function panToUnit(unitIdx){
@@ -1075,7 +1102,7 @@ function drawBattleMinimap(){
  }
  // Combat units: Gold diamond for player/allies, glowing red circle for enemies
  for(const h of B.units){
-  if(h.hp<=0)continue
+  if(h.hp<=0||h.team!==0&&h._inDark&&h._fade<.45)continue // what the dark hides, the map hides too
   const mx=clamp(h.x/ww,0.025,0.975)*W,my=ridgeY(h.x)-2.5
   const isAct=h===actor()
   if(h.team===0){
@@ -1572,7 +1599,10 @@ const SFX_FILES={
  boss3_slam:'audio/sfx/sfx-boss3-slam.mp3',
  boss4_idle:'audio/sfx/sfx-boss4-idle.mp3',
  boss4_cast:'audio/sfx/sfx-boss4-cast.mp3',
- boss4_slam:'audio/sfx/sfx-boss4-slam.mp3'
+ boss4_slam:'audio/sfx/sfx-boss4-slam.mp3',
+ boss5_idle:'audio/sfx/sfx-boss5-idle.mp3',
+ boss5_cast:'audio/sfx/sfx-boss5-cast.mp3',
+ boss5_slam:'audio/sfx/sfx-boss5-slam.mp3'
 }
 const sfxPool={}
 // Sounds travel as text in data/sounds.json and data/music-N.json. As ordinary .mp3 and .wav files, download managers snatched them away:
@@ -1585,7 +1615,7 @@ function soundPack(file){
  }).catch(e=>{setTimeout(()=>delete _soundPacks[file],15000);throw e})
 }
 let _sfxUrls=null
-const sfxLoad=()=>soundPack('data/sounds.json?v=1').then(u=>_sfxUrls=u,()=>{})
+const sfxLoad=()=>soundPack('data/sounds.json?v=2').then(u=>_sfxUrls=u,()=>{})
 function playFireBtnSfx(){
  if(!S.volume||!window.AudioContext)return
  try{
@@ -1610,20 +1640,20 @@ function playFireBtnSfx(){
   ns.connect(flt);flt.connect(g3);g3.connect(ac.destination);ns.start(t);ns.stop(t+0.1)
  }catch(_){}
 }
-function playSfxFile(ev,vol=0.52){
+function playSfxFile(ev,vol=0.52,from=0){
  if(!SFX_FILES[ev]||typeof Audio==='undefined')return false
  const url=SOUND_FILES?SFX_FILES[ev]:_sfxUrls?.[SFX_FILES[ev]];if(!url){sfxLoad();return false} // until they are here the built-in tones play
  try{
   if(!sfxPool[ev]){sfxPool[ev]=[new Audio(url),new Audio(url),new Audio(url)];sfxPool[ev].forEach(a=>{a.preload='auto';a.volume=vol})}
   const pool=sfxPool[ev],a=pool.find(x=>x.paused||x.ended)||pool[0]
-  a.volume=vol;a.currentTime=0;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{})
+  a.volume=vol;a.currentTime=from;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{})
   return true
  }catch{return false}
 }
 function chime(event){
  if(!S.volume||!window.AudioContext)return
  if(SFX_FILES[event]){
-  const v=event==='boss3_idle'?1:event==='telegraph'?0.34:event==='terrain'?0.44:event==='heavy_hit'||event==='crit'?0.58:0.50
+  const v=event==='boss3_idle'||event==='boss5_idle'?1:event==='telegraph'?0.34:event==='terrain'?0.44:event==='heavy_hit'||event==='crit'?0.58:0.50
   if(playSfxFile(event,v))return
  }
  try{
@@ -2569,13 +2599,14 @@ function drawNightLighting(t){
 
  // 1. Units (player tactical lantern + property-driven enemy glow)
  for(let a of alive()){
+  if(a._under)continue // no light gives away what is under the snow
   const e3=typeof ENEMY_3STATE!=='undefined'?ENEMY_3STATE[a.type]:null
   const flyLift=e3?.flying?((e3.hoverY||118)+(a.flyAlt||0)):0
   const tall=heroGrow(a)>1;let cy=a.y-flyLift-a.size*(tall?215:115)
   let g=getUnitNightGlow(a,bIdx)
   let pulse=0.94+0.06*sin(t*3.6+a.i*1.9)
   // Biome 2 and 3 creatures: a soft light sized to the whole body, in the creature's own colour
-  const b2Box=a.npc&&a.type>=22&&a.type<=59&&typeof enemy3StateDrawBox==='function'?enemy3StateDrawBox(a):null
+  const b2Box=a.npc&&a.type>=22&&a.type<=72&&typeof enemy3StateDrawBox==='function'?enemy3StateDrawBox(a):null
   if(b2Box)lights.push({x:a.x,y:a.y-b2Box.hoverY-(a._jumpY||0)-b2Box.h*.36,rad:Math.max(g.rad*1.2,b2Box.w*.84)*pulse,col:e3.glowCol||g.col,power:Math.max(.86,g.power)})
   else lights.push({x:a.x,y:cy,rad:g.rad*pulse*(tall?1.2:1),col:g.col,power:g.power})
   // Dedicated colored night-light pool on the player's Rare/Epic/Legendary/Astral or enhanced weapon
@@ -2624,7 +2655,7 @@ function drawNightLighting(t){
    let isArrow=(p.rawId===0||p.rawId===1||p.rawId===3||p.rawId===4||p.rawId===18||p.k===0||p.k===7)
    let rad=isHeavy?215:(isArrow?130:168)
    let col=p.col||(isArrow?'#9effb8':'#ffd478')
-   lights.push({x:p.x,y:p.y,rad,col,power:isHeavy?0.88:0.74})
+   lights.push({x:p.x,y:p.y,rad,col,power:p.b5&&(p.b1Proj==='steam'||p.b1Proj==='frost')?.3:isHeavy?0.88:0.74}) // a cloud keeps its billows
   }
  }
 
@@ -2719,6 +2750,10 @@ function drawNightLighting(t){
  ag.addColorStop(0,ambTop);ag.addColorStop(0.30,ambHoriz);ag.addColorStop(0.58,ambMid);ag.addColorStop(1,ambBot)
  nc.fillStyle=ag
  nc.fillRect(0,0,nW,360)
+ // v193: nights are darker. [sky, battlefield] of extra shade; the Highlands get the most, the arena's pictures are painted dark already
+ const [dimSky,dimLand]=B.arenaBg?[.08,.16]:bIdx===4?[.34,.52]:[.24,.38]
+ ag=nc.createLinearGradient(0,0,0,360);ag.addColorStop(0,`rgba(2,4,13,${dimSky})`);ag.addColorStop(.5,`rgba(2,4,13,${dimLand})`);ag.addColorStop(1,`rgba(2,4,13,${dimLand})`)
+ nc.fillStyle=ag;nc.fillRect(0,0,nW,360)
 
  nc.globalCompositeOperation='destination-out'
  // Carve soft light windows for already-lit painted background objects (lanterns, mushrooms, runes, lava falls, crystals)
@@ -2798,7 +2833,7 @@ function weather(t){
   for(let j=0;j<12;j++){
    let x=((t*wind*7.5+j*215)%1490+1490)%1490-105,y=115+((j*97)%310)+9*sin(j+t*3)
    ctx.globalAlpha=0.22+0.18*sin(t*3.8+j)
-   ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-wind*0.55,y-6,x-wind*1.12,y+4);ctx.stroke()
+   ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-wind*0.55,y-6,x-wind*1.12,y+4);const wa=ctx.globalAlpha;for(const [w,q] of [[5,.16],[3,.24],[1.2,.42]]){ctx.lineWidth=w;ctx.globalAlpha=wa*q;ctx.stroke()}
   }
   ctx.restore()
  }

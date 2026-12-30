@@ -107,9 +107,9 @@ function spectacle6(u,t){
  }
  c.restore()
  }
- if(B.state==='flight')for(let p of B.shots)if(p.age>=0&&p.rawId!==15&&p.rawId!==60&&p.rawId!==31){
+ if(B.state==='flight')for(let p of B.shots)if(p.age>=0&&p.rawId!==15&&p.rawId!==60&&p.rawId!==31&&!(p.b5&&/^(steam|frost)$/.test(p.b1Proj))){
  c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(p.vy,p.vx))
- for(let j of [-1,1]){c.beginPath();c.moveTo(5,0);c.quadraticCurveTo(-22,32*j*sin(t*15),-87,j*6);c.strokeStyle=(p._c||'#fff9ca')+'99';c.lineWidth=2.5;c.stroke()}
+ {const a0=c.globalAlpha;for(let j of [-1,1])for(let k=0;k<6;k++){const q=(k+.5)/6,h=32*j*sin(t*15),x=(1-q)*(1-q)*5-44*(1-q)*q-87*q*q,y=2*(1-q)*q*h+j*6*q*q;c.globalAlpha=a0*.42*(1-q*.85);fxDot(x,y,11,2.6-q,p._c||'#fff9ca',Math.atan2(-(h*(2-4*q)+j*12*q),49))}c.globalAlpha=a0} // two blurred wisps
  c.restore()
  }
  for(let a of B.fx)if(a.boom){

@@ -3758,7 +3758,10 @@ function drawDrop2(u) {
     } else {
       const drawY = m.y - (isFlier ? 68 : 48) + bob;
       let drawn = false;
-      if (m.kind === 'relic_companion' && m.mDef) {
+      if (m.kind === 'relic_companion' && m.mDef && companionDraw(m, time)) {
+        drawn = true; barY = m.y - 128;
+      } else if (m.kind === 'relic_companion' && m.mDef) {
+        drawn = true;
         const bobY = Math.sin(time * 4.2 + (m.bob || 0)) * 5;
         const cx = m.x, cy = m.y - 34 + bobY;
         ctx.save();
@@ -5475,14 +5478,8 @@ function drawDrop2Overlay(u) {
     for (const sp of B.sparks) {
       const p = clamp(sp.life / sp.max, 0, 1);
       const tx = sp.x - sp.vx * 0.045, ty = sp.y - sp.vy * 0.045;
-      ctx.globalAlpha = p * 0.42;
-      ctx.strokeStyle = sp.col; ctx.lineWidth = 7 * p + 2;
-      ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.globalAlpha = p;
-      ctx.strokeStyle = sp.col; ctx.lineWidth = 2.6 * p + 0.8;
-      ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(sp.x - sp.vx * 0.022, sp.y - sp.vy * 0.022); ctx.stroke();
+      ctx.globalAlpha = p * 0.3; fxStreak(sp.x, sp.y, tx, ty, 5.5 * p + 2, sp.col);
+      ctx.globalAlpha = p * 0.8; fxStreak(sp.x, sp.y, tx, ty, 2.2 * p + 0.7, sp.col);
     }
     ctx.restore();
   }
@@ -6001,6 +5998,7 @@ function drawBiome1Projectile(p, ang) {
   drawShotTail(p);
   if (drawBiome3Shot(p)) return true;
   if (drawBiome4Shot(p, ang)) return true;
+  if (drawBiome5Shot(p, ang)) return true;
   if (kind === 'dew') {
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -6058,7 +6056,7 @@ function drawBiome1Projectile(p, ang) {
   return false;
 }
 
-const BIOME1_TYPES = new Set([0, 1, 4, 6, 14, 15, 16, 17, 18, 19, 20, 21, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
+const BIOME1_TYPES = new Set([0, 1, 4, 6, 14, 15, 16, 17, 18, 19, 20, 21, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72]);
 function isBiome1Ai(u) {
   return !!(u && u.npc && BIOME1_TYPES.has(u.type));
 }
@@ -6148,8 +6146,8 @@ function spawnBiome1Summon(owner, typeId, prefX) {
   }
   B.units.push(m);
   B.orderCache = null;
-  burst(sx, floorAt(sx) - 36, '#8eff7a', 26);
-  if (typeof spawnSparks === 'function') spawnSparks(sx, floorAt(sx) - 36, '#ffe478', 16, 220);
+  burst(sx, floorAt(sx) - 36, typeId >= 60 ? '#dff4ff' : '#8eff7a', 26);
+  if (typeof spawnSparks === 'function') spawnSparks(sx, floorAt(sx) - 36, typeId >= 60 ? '#9fe4ff' : '#ffe478', 16, 220);
   label(m, '✦ ' + species[typeId][0] + '!', '#9cff84', true);
   return m;
 }
@@ -6161,7 +6159,7 @@ function activeSummonCount(owner, typeFilter) {
 // Smooth ground walk target (NEVER teleports instantaneously!)
 function biome1TacticalMove(u) {
   // Only melee swarmers (Burr Mite) intentionally skitter closer; casters stay planted unless using a movement skill
-  if (!u || !u.npc || u.hp <= 0 || u.snared > 0 || u._curled || (u.type !== 21 && u.type !== 45 && u.type !== 57 && u.type !== 59)) return;
+  if (!u || !u.npc || u.hp <= 0 || u.snared > 0 || u._curled || (u.type !== 21 && u.type !== 45 && u.type !== 57 && u.type !== 59 && u.type !== 72)) return;
   const hero = closest(u);
   if (!hero) return;
   const dx = hero.x - u.x, dist = Math.abs(dx), toward = dx >= 0 ? 1 : -1;
@@ -6563,6 +6561,8 @@ function fireBiome1Projectile(u, cfg) {
       ignoreWind: !!cfg.ignoreWind,
       b3: !!cfg.b3,
       b4: !!cfg.b4,
+      b5: !!cfg.b5,
+      b5Effect: cfg.b5Effect || null,
       tail: cfg.tail || null
     });
   }
@@ -7330,7 +7330,7 @@ function stepBiome1Act(dt) {
     };
     if (act.phase === 'approach') {
       const dist = Math.hypot(act.targetX - act.startX, act.targetY - act.startY);
-      const dur = clamp(dist / 820, 0.36, 0.68);
+      const dur = u.type === 63 ? clamp(dist / 540, 0.7, 1.35) : clamp(dist / 820, 0.36, 0.68); // the owl takes its time, one hears nothing
       const p = clamp(act.t / dur, 0, 1);
       const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const ctrlX = act.startX * 0.42 + act.targetX * 0.58;
@@ -7344,7 +7344,7 @@ function stepBiome1Act(dt) {
       const pitch = clamp(Math.atan2(tvy, Math.max(80, Math.abs(tvx))) * 0.42, -0.26, 0.30);
       u.dir = act.targetX >= act.startX ? 1 : -1;
       setWorldPos(wx, wy, pitch);
-      if (rand() < dt * 12 && typeof spawnSparks === 'function') spawnSparks(wx, wy - 12, u.type === 49 ? '#d3f6ff' : '#b6ff54', 1, 45);
+      if (rand() < dt * 12 && typeof spawnSparks === 'function') spawnSparks(wx, wy - 12, u.type === 49 || u.type === 63 ? '#d3f6ff' : '#b6ff54', 1, 45);
       if (p >= 1) {
         act.phase = 'strike'; act.t = 0; u.kick = 1;
         u.dir = act.target && act.target.x >= u.x ? 1 : -1;
@@ -7354,6 +7354,7 @@ function stepBiome1Act(dt) {
           const dmg = Math.max(11, Math.round(mitigateDef(u.atk * 1.22, defEff)));
           damage(act.target, dmg, u);
           if (u.type === 49) act.target.wither = Math.max(act.target.wither || 0, 2);
+          else if (u.type === 63) b5Effect(act.target, 'chill', u);
           else {
             act.target.poison = Math.max(act.target.poison || 0, 2);
             act.target.dot = Math.max(act.target.dot || 0, Math.max(7, Math.round(u.atk * 0.18)));
@@ -7361,10 +7362,10 @@ function stepBiome1Act(dt) {
           }
           B.shake = S.fx ? 11 : 0;
           triggerHitstop(44);
-          if (u.type === 49) b2Sfx('bone_hit'); else b1Sfx('sting');
-          burst(act.target.x, act.target.y - 56, u.type === 49 ? '#d3f6ff' : '#9cff5c', 26);
-          B.fx.push({ ring: 84, life: 0.36, max: 0.36, x: act.target.x, y: act.target.y - 56, col: u.type === 49 ? '#d3f6ff' : '#a8ff5c', vx: 0, vy: 0 });
-          label(act.target, u.type === 49 ? '🦴 Bone Lance!' : u.type === 37 ? '☠ Sunlance!' : '☠ Briar Sting!', u.type === 49 ? '#d3f6ff' : u.type === 37 ? '#ffda4a' : '#a8ff64', true);
+          if (u.type === 49) b2Sfx('bone_hit'); else if (u.type === 63) b2Sfx('chomp'); else b1Sfx('sting');
+          burst(act.target.x, act.target.y - 56, u.type === 49 || u.type === 63 ? '#d3f6ff' : '#9cff5c', 26);
+          B.fx.push({ ring: 84, life: 0.36, max: 0.36, x: act.target.x, y: act.target.y - 56, col: u.type === 49 || u.type === 63 ? '#d3f6ff' : '#a8ff5c', vx: 0, vy: 0 });
+          label(act.target, u.type === 63 ? 'Silent Swoop!' : u.type === 49 ? '🦴 Bone Lance!' : u.type === 37 ? '☠ Sunlance!' : '☠ Briar Sting!', u.type === 49 ? '#d3f6ff' : u.type === 37 || u.type === 63 ? '#ffda4a' : '#a8ff64', true);
         }
       }
     } else if (act.phase === 'strike') {
@@ -7376,7 +7377,7 @@ function stepBiome1Act(dt) {
       if (p >= 1) { act.phase = 'return'; act.t = 0; act.retStartX = wx; act.retStartY = wy; }
     } else if (act.phase === 'return') {
       const dist = Math.hypot(act.startX - act.retStartX, act.startY - act.retStartY);
-      const dur = clamp(dist / 780, 0.38, 0.70);
+      const dur = u.type === 63 ? clamp(dist / 520, 0.7, 1.35) : clamp(dist / 780, 0.38, 0.70);
       const p = clamp(act.t / dur, 0, 1);
       const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const ctrlX = act.retStartX * 0.45 + act.startX * 0.55;

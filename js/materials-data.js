@@ -207,7 +207,21 @@ const MONSTER_DROP_TABLES = {
   56: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'runic_dust', chance:0.90, min:2, max:3 }, rares:[{ id:'void_silk', chance:0.38 }, { id:'velvet_moth_wing', chance:0.32 }] }, // Ossuary Caller
   57: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'barbed_burr_spine', chance:0.80, min:1, max:2 }, rares:[] }, // Skullmite
   58: { shared:{ id:'ironwood_ore',    min:1, max:1 }, common:{ id:'hex_silk_thread', chance:0.85, min:1, max:2 }, rares:[] }, // Spider Egg Sac
-  59: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'hex_silk_thread', chance:0.82, min:1, max:1 }, rares:[{ id:'weaver_fang', chance:0.25 }] } // Crypt Spiderling
+  59: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'hex_silk_thread', chance:0.82, min:1, max:1 }, rares:[{ id:'weaver_fang', chance:0.25 }] }, // Crypt Spiderling
+  // Biome 5 - Frostbell Highlands
+  60: { shared:{ id:'ironwood_ore',    min:6, max:8 }, common:{ id:'rime_dew', chance:1.0, min:3, max:5 }, rares:[{ id:'crystal_dewdrop', chance:0.80 }, { id:'moss_iron_core', chance:0.65 }, { id:'void_silk', chance:0.55 }], bossShard:true }, // Rimebore (Biome 5 Boss)
+  61: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'barbed_burr_spine', chance:0.90, min:2, max:3 }, rares:[{ id:'moss_iron_core', chance:0.42 }, { id:'amber_sap', chance:0.36 }] }, // Pinecone Hedgehog
+  62: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'heartwood', chance:0.90, min:2, max:3 }, rares:[{ id:'volatile_amber', chance:0.38 }, { id:'lantern_glass', chance:0.32 }] }, // Sled Weevil
+  63: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'moth_dust', chance:0.90, min:2, max:3 }, rares:[{ id:'velvet_moth_wing', chance:0.42 }, { id:'rime_dew', chance:0.36 }] }, // Hoarfrost Owl-Moth
+  64: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'ironcurl_plate', chance:0.90, min:2, max:3 }, rares:[{ id:'moss_iron_core', chance:0.42 }, { id:'rime_dew', chance:0.40 }] }, // Snowball Beetle
+  65: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'rime_dew', chance:0.90, min:1, max:3 }, rares:[{ id:'crystal_dewdrop', chance:0.44 }, { id:'weaver_fang', chance:0.38 }] }, // Glass Mantis
+  66: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'rime_dew', chance:0.92, min:2, max:3 }, rares:[{ id:'crystal_dewdrop', chance:0.42 }, { id:'moss_iron_core', chance:0.38 }] }, // Glacier Tardigrade
+  67: { shared:{ id:'ironwood_ore',    min:2, max:4 }, common:{ id:'runic_dust', chance:0.90, min:1, max:3 }, rares:[{ id:'void_silk', chance:0.36 }, { id:'crystal_dewdrop', chance:0.34 }] }, // Frostbell Ringer
+  68: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'ironcurl_plate', chance:0.90, min:1, max:3 }, rares:[{ id:'ember_dust', chance:0.42 }, { id:'volatile_amber', chance:0.36 }] }, // Vent Snail
+  69: { shared:{ id:'ironwood_ore',    min:2, max:3 }, common:{ id:'rime_dew', chance:0.90, min:1, max:3 }, rares:[{ id:'crystal_dewdrop', chance:0.42 }, { id:'biolume_gland', chance:0.36 }] }, // Aurora Prism-Wisp
+  70: { shared:{ id:'ironwood_ore',    min:3, max:6 }, common:{ id:'ironcurl_plate', chance:0.90, min:1, max:3 }, rares:[{ id:'lantern_glass', chance:0.44 }, { id:'moss_iron_core', chance:0.36 }] }, // Lantern Mole-Cricket
+  71: { shared:{ id:'ironwood_ore',    min:3, max:5 }, common:{ id:'ancient_bark', chance:0.88, min:1, max:2 }, rares:[{ id:'crystal_dewdrop', chance:0.42 }, { id:'moss_iron_core', chance:0.40 }] }, // Ice-Antler Stag
+  72: { shared:{ id:'ironwood_ore',    min:1, max:2 }, common:{ id:'rime_dew', chance:0.85, min:1, max:2 }, rares:[{ id:'crystal_dewdrop', chance:0.22 }] } // Grim Snowman
 };
 
 // ============================================================================
