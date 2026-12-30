@@ -46,9 +46,12 @@ function drawArenaFlags(t){
  const im=arenaSheet(8);if(!im?.naturalWidth&&!im?.width)return
  const H=470,c=(im.naturalWidth||im.width)/4,k=H/c,wind=B.wind||0
  for(const x of [150,worldW()-150]){
+  if(Math.abs(x-B.pan)*B.zoom>640+300*B.zoom)continue // out of the picture
   const y=floorAt(x)+26,top=y-H*.98,sg=x<worldW()/2?1:-1
   ctx.save();ctx.translate(x,top);ctx.scale(sg,1)
-  for(let i=0;i<c;i+=4){const v=i/c,cloth=clamp((v-.22)/.5,0,1)*(v<.735?1:0),sw=cloth*(Math.sin(t*2.1+v*7+x)*7+Math.sin(t*3.7+v*13)*3+wind*sg*.26*cloth);ctx.drawImage(im,2*c,i,c,4.6,-H/2+sw,i*k,H,4.6*k)}
+  // the pole and the crossbeam stand still: one piece each. Only the cloth is cut into strips.
+  const c0=Math.floor(c*.22/4)*4,c1=Math.min(c,Math.ceil(c*.735/4)*4);ctx.drawImage(im,2*c,0,c,c0+.6,-H/2,0,H,(c0+.6)*k);ctx.drawImage(im,2*c,c1,c,c-c1,-H/2,c1*k,H,(c-c1)*k)
+  for(let i=c0;i<c1;i+=4){const v=i/c,cloth=clamp((v-.22)/.5,0,1)*(v<.735?1:0),sw=cloth*(Math.sin(t*2.1+v*7+x)*7+Math.sin(t*3.7+v*13)*3+wind*sg*.26*cloth);ctx.drawImage(im,2*c,i,c,4.6,-H/2+sw,i*k,H,4.6*k)}
   ctx.restore()
   if(B.isNight){light(x,top+H*.45,170,'#ff9a5a22');B.nightLights?.push({x,y:top+H*.45,rad:150,col:'#ffb070',power:.42})}
  }

@@ -6,10 +6,10 @@ const rune=(i,n=48)=>{let sk=typeof skillById==='function'?skillById(i):null;if(
 const bpNow=()=>{let a=stats();return a[0]*8+a[1]*5+a[2]+a[3]*2+a[4]+a[5]+a[6]}
 function confirmResetAccount(){
  modal('Reset Account to Lv.1?',`<div style="padding:8px 4px;line-height:1.5;color:#e8eef8">
-  <p style="margin:0 0 12px">Wipe your current save and start fresh at <b>Level 1</b> with <b>2,000 coins</b>, <b>10 gems</b>, your class basic weapon, <b>2 basic armor pieces</b>, and an empty bag?</p>
+  <p style="margin:0 0 12px">Wipe your current save and start fresh at <b>Level 1</b> with <b>2,000 coins</b>, <b>10 gems</b>, your class basic weapon, <b>2 basic armor pieces</b>, and an empty bag?${AC.ses?' <b>Your online save starts again too.</b>':''}</p>
   <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
    <button class="alt" onclick="M.innerHTML=''">Cancel</button>
-   <button style="background:#d9413b;color:#fff" onclick="try{localStorage.removeItem('bramble.v1')}catch{};location.reload()">↺ Reset to Lv.1</button>
+   <button style="background:#d9413b;color:#fff" onclick="gameReset()">↺ Reset to Lv.1</button>
   </div></div>`)
 }
 function village(){
@@ -37,21 +37,35 @@ function lookout(){
  <div class="row box">${'Collection'} <b>${new Set((S.inv||[]).map(x=>x.itemId)).size} / ${ITEM_CATALOG.length}</b></div>
  <div class="flex center">${btn('Adventure','mapOpen()','green')}${btn('Arena','arena()')}</div></div>`,true)
 }
-function light(x,y,r,c){
- let fade='rgba(255,255,255,0)'
- if(typeof c==='string'){
-  let s=c.trim()
-  if(s[0]==='#'){
-   if(s.length===4||s.length===5)fade=s.slice(0,4)+'0'
-   else if(s.length===7||s.length===9)fade=s.slice(0,7)+'00'
-  }else if(s.startsWith('rgba(')){
-   let p=s.slice(5,-1).split(',')
-   if(p.length>=3)fade=`rgba(${p[0].trim()},${p[1].trim()},${p[2].trim()},0)`
-  }else if(s.startsWith('rgb(')){
-   fade=s.replace('rgb(','rgba(').replace(')',',0)')
-  }
- }
- let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,fade);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)
+// A soft round light. Each colour is painted once and then only copied: a new gradient for every light in every frame is what slow phones choke on.
+const _lightInks=new Map()
+function softInk(key,stops,n=128){
+ let cv=_lightInks.get(key);if(cv)return cv
+ cv=document.createElement('canvas');cv.width=cv.height=n;const q=cv.getContext('2d'),g=q.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2)
+ for(const [at,col] of stops)g.addColorStop(at,col);q.fillStyle=g;q.fillRect(0,0,n,n)
+ if(_lightInks.size>400)_lightInks.clear();_lightInks.set(key,cv);return cv
+}
+function light(x,y,r,c,ry=r){
+ if(!(r>0))return
+ const v=fxColor(String(c).trim()),rgb=`${v[0]},${v[1]},${v[2]}`,a=ctx.globalAlpha
+ ctx.globalAlpha=a*v[3];ctx.drawImage(softInk(rgb,[[0,`rgb(${rgb})`],[1,`rgba(${rgb},0)`]]),x-r,y-ry,r*2,ry*2);ctx.globalAlpha=a
+}
+// The painted background with its fixed tints already on it: one picture instead of three layers over the whole screen
+const _backInks=new Map()
+function bakedBack(bg,tint,night){
+ const key=bg.src+'|'+tint+'|'+night;let cv=_backInks.get(key);if(cv)return cv
+ cv=document.createElement('canvas');cv.width=bg.naturalWidth;cv.height=bg.naturalHeight;const q=cv.getContext('2d'),W=cv.width,H=cv.height
+ q.drawImage(bg,0,0);q.fillStyle=tint;q.fillRect(0,0,W,H)
+ if(night){const top=H*44/808,g=q.createLinearGradient(0,top,0,H-top);g.addColorStop(0,'rgba(4,7,18,0.12)');g.addColorStop(.45,'rgba(4,8,20,0.22)');g.addColorStop(1,'rgba(3,5,14,0.42)');q.fillStyle=g;q.fillRect(0,0,W,H)}
+ if(_backInks.size>2)_backInks.delete(_backInks.keys().next().value);_backInks.set(key,cv);return cv
+}
+// One ray of light from the sky with feathered sides, 310 by 580
+function rayInk(col){
+ const key='ray'+col;let cv=_lightInks.get(key);if(cv)return cv
+ cv=document.createElement('canvas');cv.width=310;cv.height=580;const q=cv.getContext('2d'),g=q.createLinearGradient(50,0,170,560)
+ g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=g;q.globalCompositeOperation='lighter';q.globalAlpha=1/6
+ for(let n=0;n<6;n++){const i=n*11;q.beginPath();q.moveTo(10+i,0);q.lineTo(145-i,0);q.lineTo(300-i*1.6,580);q.lineTo(100+i*1.6,580);q.closePath();q.fill()}
+ _lightInks.set(key,cv);return cv
 }
 // === EFFECT BRUSHES: no effect is a flat disc or an even outline ===
 // Stamps, painted once per colour and then only copied (cheap): fxDot = a glowing drop of light (a dark colour gives a soft shadow), fxPuff = lumpy
@@ -705,10 +719,8 @@ function landscape(t){
   let dw=1436*sc,dh=808*sc
   let dx=(1280-dw)*0.5-px,dy=(720-dh)*0.5-py
   if(mood.flip){ctx.translate(1280,0);ctx.scale(-1,1);dx=(1280-dw)*0.5+px}
-  ctx.drawImage(bg,dx,dy,dw,dh)
+  ctx.drawImage(bakedBack(bg,mood.bgTint||'rgba(10,12,26,0.15)',!!(B&&B.isNight&&hasNightArt)),dx,dy,dw,dh)
   if(mood.flip){ctx.setTransform(1,0,0,1,0,0)}
-  ctx.fillStyle=mood.bgTint||'rgba(10,12,26,0.15)'
-  ctx.fillRect(0,0,1280,720)
   // Full Night Sky: real night artwork support, parallax-synced bg object lights, soft haze clouds & shooting stars
   if(B&&B.isNight){
    if(!hasNightArt){
@@ -717,12 +729,7 @@ function landscape(t){
     let ng=ctx.createLinearGradient(0,0,0,720)
     ng.addColorStop(0,nSkyTop);ng.addColorStop(0.58,nSkyBot);ng.addColorStop(1,'rgba(6,10,24,0.56)')
     ctx.fillStyle=ng;ctx.fillRect(0,0,1280,720)
-   }else{
-    // Subtle exposure darkening pass on painted night art while keeping upper sky luminous
-    let eg=ctx.createLinearGradient(0,0,0,720)
-    eg.addColorStop(0,'rgba(4,7,18,0.12)');eg.addColorStop(0.45,'rgba(4,8,20,0.22)');eg.addColorStop(1,'rgba(3,5,14,0.42)')
-    ctx.fillStyle=eg;ctx.fillRect(0,0,1280,720)
-   }
+   } // (painted night art is darkened a little in bakedBack)
    ctx.save()
    // Twinkling starlight overlay (delicate & crisp over painted night skies)
    const starTint=bm.accent||'#d8eeff'
@@ -829,12 +836,7 @@ function landscape(t){
    ctx.globalCompositeOperation='lighter'
    for(let r=0;r<3;r++){
     let rx=190+r*410+sin(t*0.22+r*2.1)*42-px*0.4
-    let gRay=ctx.createLinearGradient(rx,0,rx+120,560)
-    gRay.addColorStop(0,atm.ray);gRay.addColorStop(1,'rgba(0,0,0,0)')
-    ctx.fillStyle=gRay
-    // feathered sides: nested, ever narrower sheets instead of one hard-edged one
-    ctx.globalAlpha=1/6
-    for(let q=0;q<6;q++){const i=q*11;ctx.beginPath();ctx.moveTo(rx-40+i,0);ctx.lineTo(rx+95-i,0);ctx.lineTo(rx+250-i*1.6,580);ctx.lineTo(rx+50+i*1.6,580);ctx.closePath();ctx.fill()}
+    ctx.drawImage(rayInk(atm.ray),rx-50,0)
    }
    ctx.restore()
    // Drifting parallax cloud / mist / ash banks
@@ -842,11 +844,7 @@ function landscape(t){
     let cx=((c*285+t*(7+c%3*4+(B.wind||0)*0.22))%1560+1560)%1560-140
     let cy=54+(c%3)*64+sin(t*0.3+c)*9
     let cw=140+(c%3)*62,ch=30+(c%2)*16
-    // the fade is flattened together with the cloud, so it reaches zero at every edge
-    ctx.save();ctx.translate(cx,cy);ctx.scale(1,ch/cw)
-    let cg=ctx.createRadialGradient(0,0,0,0,0,cw)
-    cg.addColorStop(0,atm.cloud);cg.addColorStop(1,atm.cloud.replace(/[\d.]+\)$/,'0)'))
-    ctx.fillStyle=cg;ctx.beginPath();ctx.arc(0,0,cw,0,Math.PI*2);ctx.fill();ctx.restore()
+    light(cx,cy,cw,atm.cloud,ch) // the fade is flattened together with the cloud, so it reaches zero at every edge
    }
   }
   ctx.restore()
@@ -856,9 +854,7 @@ function landscape(t){
  wash.addColorStop(0,'#0e112416');wash.addColorStop(.38,'#27254706');wash.addColorStop(.85,'#17153444')
  ctx.fillStyle=wash;ctx.fillRect(0,-210,W,1750)
  for(let a of alive()){
-  let sh=ctx.createRadialGradient(a.x,a.y-70,5,a.x,a.y-70,148)
-  sh.addColorStop(0,'#160e3088');sh.addColorStop(1,'#160e3000')
-  ctx.fillStyle=sh;ctx.fillRect(a.x-148,a.y-218,296,296)
+  light(a.x,a.y-70,148,'#160e3088')
  }
  // Ground-hugging evaporation mist & rising ground spores scaled across full arena width W
  if(S.fx){
@@ -1571,6 +1567,17 @@ const SFX_FILES={
  boss4_slam:'audio/sfx/sfx-boss4-slam.mp3'
 }
 const sfxPool={}
+// Sounds travel as text in data/sounds.json and data/music-N.json. As ordinary .mp3 and .wav files, download managers snatched them away:
+// the player got a download window and the game stayed silent. Opened straight from a folder (file:), the game still takes the files in audio/.
+const _soundPacks={},SOUND_FILES=location.protocol==='file:'
+function soundPack(file){
+ return _soundPacks[file]??=fetch(file).then(r=>{if(!r.ok)throw Error(file+' '+r.status);return r.json()}).then(j=>{
+  const out={};for(const k in j){const s=atob(j[k]),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);out[k]=URL.createObjectURL(new Blob([b],{type:k.endsWith('.wav')?'audio/wav':'audio/mpeg'}))}
+  return out
+ }).catch(e=>{setTimeout(()=>delete _soundPacks[file],15000);throw e})
+}
+let _sfxUrls=null
+const sfxLoad=()=>soundPack('data/sounds.json?v=1').then(u=>_sfxUrls=u,()=>{})
 function playFireBtnSfx(){
  if(!S.volume||!window.AudioContext)return
  try{
@@ -1596,7 +1603,8 @@ function playFireBtnSfx(){
  }catch(_){}
 }
 function playSfxFile(ev,vol=0.52){
- const url=SFX_FILES[ev];if(!url||typeof Audio==='undefined')return false
+ if(!SFX_FILES[ev]||typeof Audio==='undefined')return false
+ const url=SOUND_FILES?SFX_FILES[ev]:_sfxUrls?.[SFX_FILES[ev]];if(!url){sfxLoad();return false} // until they are here the built-in tones play
  try{
   if(!sfxPool[ev]){sfxPool[ev]=[new Audio(url),new Audio(url),new Audio(url)];sfxPool[ev].forEach(a=>{a.preload='auto';a.volume=vol})}
   const pool=sfxPool[ev],a=pool.find(x=>x.paused||x.ended)||pool[0]
@@ -2696,12 +2704,7 @@ function drawNightLighting(t){
   for(let bl of B.nightBgLights){
    let bx=bl.sx*0.5,by=bl.sy*0.5,br=Math.max(18,bl.rad*(bl.skyGlow?0.56:0.44))
    let pw=clamp(bl.power??0.45,0.08,bl.skyGlow?0.92:0.58)
-   let g=nc.createRadialGradient(bx,by,0,bx,by,br)
-   g.addColorStop(0,`rgba(0,0,0,${pw.toFixed(3)})`)
-   g.addColorStop(0.32,`rgba(0,0,0,${(pw*(bl.skyGlow?0.62:0.46)).toFixed(3)})`)
-   g.addColorStop(0.68,`rgba(0,0,0,${(pw*(bl.skyGlow?0.22:0.12)).toFixed(3)})`)
-   g.addColorStop(1,'rgba(0,0,0,0)')
-   nc.fillStyle=g;nc.beginPath();nc.arc(bx,by,br,0,Math.PI*2);nc.fill()
+   nc.globalAlpha=pw;nc.drawImage(bl.skyGlow?softInk('nightSky',[[0,'#000'],[.32,'rgba(0,0,0,.62)'],[.68,'rgba(0,0,0,.22)'],[1,'rgba(0,0,0,0)']]):softInk('nightBg',[[0,'#000'],[.32,'rgba(0,0,0,.46)'],[.68,'rgba(0,0,0,.12)'],[1,'rgba(0,0,0,0)']]),bx-br,by-br,br*2,br*2)
   }
  }
  // Subtle drifting nocturnal fireflies/wisps casting delicate moving pin-lights into the night
@@ -2720,15 +2723,7 @@ function drawNightLighting(t){
   let lr=Math.max(20,lt.rad*zm*(lt.hero?0.68:0.62))
   if(sx+lr<0||sx-lr>640||sy+lr<0||sy-lr>360)continue
   let pw=clamp(lt.power??0.68,0.08,0.92)
-  let g=nc.createRadialGradient(sx,sy,0,sx,sy,lr)
-  g.addColorStop(0,`rgba(0,0,0,${pw.toFixed(3)})`)
-  g.addColorStop(0.16,`rgba(0,0,0,${(pw*0.74).toFixed(3)})`)
-  g.addColorStop(0.36,`rgba(0,0,0,${(pw*0.42).toFixed(3)})`)
-  g.addColorStop(0.58,`rgba(0,0,0,${(pw*0.17).toFixed(3)})`)
-  g.addColorStop(0.80,`rgba(0,0,0,${(pw*0.04).toFixed(3)})`)
-  g.addColorStop(1,'rgba(0,0,0,0)')
-  nc.fillStyle=g
-  nc.beginPath();nc.arc(sx,sy,lr,0,Math.PI*2);nc.fill()
+  nc.globalAlpha=pw;nc.drawImage(softInk('night',[[0,'#000'],[.16,'rgba(0,0,0,.74)'],[.36,'rgba(0,0,0,.42)'],[.58,'rgba(0,0,0,.17)'],[.8,'rgba(0,0,0,.04)'],[1,'rgba(0,0,0,0)']]),sx-lr,sy-lr,lr*2,lr*2)
  }
  nc.restore()
 

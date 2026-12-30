@@ -3,12 +3,12 @@
 const atlas6=imageOf('images/atlas6.webp'),music6=[null,null]
 if(atlas6)document.documentElement.style?.setProperty("--atlas6","url("+new URL('images/atlas6.webp',document.baseURI).href+")")
 function play6(battle){
- music6.forEach((a,i)=>{if(!a)return;if(!S.volume||i!==+battle)a.pause();else a.play().catch(()=>toast('Select a supported audio file'))})
+ music6.forEach((a,i)=>{if(!a)return;if(!S.volume||i!==+battle)a.pause();else a.play().catch(()=>{if(a.own)toast('Select a supported audio file')})})
 }
 function song6(i,file){
  if(!file)return
  let a=music6[i];if(a){a.pause();URL.revokeObjectURL(a.src)}
- a=music6[i]=new Audio(URL.createObjectURL(file));a.loop=true;a.volume=.36;play6(!!B)
+ a=music6[i]=new Audio(URL.createObjectURL(file));a.own=true;a.loop=true;a.volume=.36;play6(!!B)
 }
 const glyph6=(j,n=40)=>`<i class=glyph6 style="width:${n}px;height:${n}px;background-position:${j*100/3}% 100%"></i>`
 const sp6=()=>`<span class=sp6>${glyph6(0,43)} ${S.sp} SP</span>`
@@ -137,7 +137,14 @@ let unlocked7=false
 function audio7(){
  if(unlocked7||typeof Audio==='undefined')return
  unlocked7=true
- score7.forEach((src,i)=>{if(music6[i])return;let a=music6[i]=new Audio(src);a.loop=true;a.volume=.33})
+ if(!SOUND_FILES)sfxLoad()
+ // Phones only let a player that was started by a touch go on: so it begins with silence and gets its song when it has arrived
+ const hush='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+ score7.forEach((src,i)=>{
+  if(music6[i])return;const a=music6[i]=new Audio(SOUND_FILES?src:hush);a.loop=true;a.volume=.33;if(SOUND_FILES)return
+  const get=()=>soundPack(`data/music-${i}.json?v=1`).then(u=>{if(music6[i]!==a)return;a.src=u[src];play6(!!B)}).catch(()=>setTimeout(get,30000))
+  setTimeout(get,i?6000:0) // the battle song after the village song
+ })
  play6(!!B)
 }
 document.addEventListener('pointerdown',audio7,{capture:true,once:true})

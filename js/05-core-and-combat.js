@@ -15,16 +15,31 @@ document.addEventListener('click',e=>{if(e.target.closest('button'))sound(470,.0
 function toast(s){clearTimeout(toastID);$('toast').textContent=s;toastID=setTimeout(()=>$('toast').textContent='',2600)}
 // The scene keeps its 1280x720 coordinates, but its canvas gets as many pixels as the screen really shows (up to 2x), so the art
 // is never drawn small and then blown up. sceneCap drops by itself on machines that cannot keep up (see frame).
-let sceneK=1,sceneCap=2,sceneLag=.016
+// What it has learned about this device is kept for three days (not in the save: another device is another matter).
+let sceneK=1,sceneCap=2,sceneN=0,sceneT=0,sceneTry=null,sceneDone=false
+try{const o=JSON.parse(localStorage.getItem('bramble.scene')||'null');if(o&&Date.now()-o.at<2592e5&&o.cap>=.6&&o.cap<=2)sceneCap=o.cap}catch{}
+function sceneReset(){sceneCap=2;sceneK=0;sceneN=sceneT=0;sceneTry=null;sceneDone=false;try{localStorage.removeItem('bramble.scene')}catch{}}
+// Looks at 90 frames at a time. Under about 42 a second the picture gets fewer pixels; if that was no help (a screen locked to 30, a busy processor) it goes back.
+function sceneWatch(d){
+ if(S.gfx||sceneDone||!B||M.firstChild||document.hidden||!(d>0&&d<.2))return
+ sceneT+=d;if(++sceneN<90)return
+ const lag=sceneT/sceneN;sceneN=sceneT=0
+ if(sceneTry){
+  const was=sceneTry;sceneTry=null
+  if(lag>was.lag*.93){sceneCap=was.cap;sceneDone=true;fit();return}
+  try{localStorage.setItem('bramble.scene',JSON.stringify({cap:sceneCap,at:Date.now()}))}catch{}
+ }
+ if(lag>.024&&sceneK>.61){sceneTry={lag,cap:sceneCap};sceneCap=sceneK>1?Math.max(1,sceneK-.5):Math.max(.6,sceneK-.2);fit()}
+}
 {
  const P=CanvasRenderingContext2D.prototype,sb=Object.getOwnPropertyDescriptor(P,'shadowBlur')
  ctx.setTransform=function(a,b,c,d,e,f){if(typeof a==='number')P.setTransform.call(this,a*sceneK,b*sceneK,c*sceneK,d*sceneK,e*sceneK,f*sceneK);else P.setTransform.call(this,a)}
  if(sb&&sb.set)Object.defineProperty(ctx,'shadowBlur',{configurable:true,get(){return sb.get.call(this)/sceneK},set(v){sb.set.call(this,v*sceneK)}})
 }
 function fit(){
- const [vw,vh]=viewSize(),z=Math.min(vw/1280,vh/720),k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,1,S.gfx===2?1:S.gfx===1?2:sceneCap),cv=ctx.canvas
+ const [vw,vh]=viewSize(),z=Math.min(vw/1280,vh/720),k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,S.gfx===2?.7:S.gfx?1:Math.min(1,sceneCap),S.gfx===2?.7:S.gfx?2:sceneCap),cv=ctx.canvas
  G.style.transform='translate(-50%,-50%) scale('+z+')'
- if(k!==sceneK||!cv.style.width){sceneK=k;cv.style.width='1280px';cv.style.height='720px';cv.width=1280*k;cv.height=720*k;ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'}
+ if(k!==sceneK||!cv.style.width){sceneK=k;cv.style.width='1280px';cv.style.height='720px';cv.width=Math.round(1280*k);cv.height=Math.round(720*k);ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'}
 }
 onresize=fit;fit()
 function wallet(n=3){const defs=[['g',4,'Gold','cur-gold'],['d',5,'Gems','cur-gem'],['a',7,'Arena Tokens','cur-arena']];return '<div class="flex wallet">'+defs.slice(0,n).map(([k,ic,t,cls])=>`<span class="resource ${cls}" title="${t}"><span class="res-ico">${ico(ic,30)}</span><span class="res-val">${(S[k]||0).toLocaleString('en')}</span></span>`).join('')+'</div>'}
@@ -46,12 +61,12 @@ function settings(){
  page='settings';modal('Settings',`<div class=stack>${[ ['Turn timer','clock',[15,30,45,60,0],['15 s','30 s','45 s','60 s','∞']],['Village lighting','theme',[0,1,2],'Local time|Day|Night'.split('|')],['NPC difficulty','ai',[0,1,2],'Easy|Normal|Hard'.split('|')]].map(([name,k,values,labels])=>`<div class=row>${name}<select onchange="S.${k}=+this.value;save()">${values.map((v,i)=>`<option value=${v} ${S[k]==v?'selected':''}>${labels[i]}</option>`).join('')}</select></div>`).join('')}
  <div class=row>${'Sounds'}<input type=checkbox style="width:26px;height:26px" ${S.volume?'checked':''} onchange="S.volume=this.checked;play6(false);save()"></div>
  <div class=row>${'Cinematic effects'}<input type=checkbox style="width:26px;height:26px" ${S.fx?'checked':''} onchange="S.fx=this.checked;save()"></div>
- <div class=row>Picture quality<select onchange="S.gfx=+this.value;sceneCap=2;sceneK=0;fit();save()">${['Automatic','Always sharp','Fastest'].map((n,i)=>`<option value=${i} ${(S.gfx||0)==i?'selected':''}>${n}</option>`).join('')}</select></div>
+ <div class=row>Picture quality<select onchange="S.gfx=+this.value;sceneReset();fit();save()">${['Automatic','Always sharp','Fastest'].map((n,i)=>`<option value=${i} ${(S.gfx||0)==i?'selected':''}>${n}</option>`).join('')}</select></div>
  <div class=row>Show frames per second<input type=checkbox style="width:26px;height:26px" ${S.showFps?'checked':''} onchange="S.showFps=this.checked;save()"></div>
  <div class=row>Open every stage (test switch)<input type=checkbox style="width:26px;height:26px" ${S.testMap?'checked':''} onchange="S.testMap=this.checked;save()"></div>
  <div class=row>Music · built in ${['Where the Lanterns Glow','The Beetle’s Gambit'].map((s,i)=>`<label class=music6>${s}<input type=file accept="audio/*" onchange="song6(${i},this.files[0])"></label>`).join('')}</div>
- <div class="flex center">${btn('Effects','gallery8()','sm')}${btn('How to play','help()')}${btn('Export save','backup()')}${btn('Import save',"document.getElementById('file').click()")}<input hidden id=file type=file accept=".json" onchange="restore(this.files[0])"></div>
- <small>${saved?'Guest profile · Saved in this browser. Export before switching devices.':'Local save unavailable. Use Export save.'}</small></div>`,true)
+ <div class="flex center set-acts">${acShown()?btn(AC.ses?'Account':'Save online','account()','green'):''}${btn('Heroes','heroScreen()')}${btn('Offline','offline()')}${btn('Effects','gallery8()','sm')}${btn('How to play','help()')}${btn('Export save','backup()')}${btn('Import save',"document.getElementById('file').click()")}<input hidden id=file type=file accept=".json" onchange="restore(this.files[0])"></div>
+ <small>${acShown()&&AC.ses?acLine():saved?'Guest profile · Saved in this browser. Export before switching devices.':'Local save unavailable. Use Export save.'}</small></div>`,true)
 }
 function backup(){save();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='Bramblebound-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 async function restore(file){if(!file)return;try{
@@ -367,7 +382,7 @@ function frame(now){
  requestAnimationFrame(frame)
  tick6();let rawDt=(now-prev)/1000;let dt=(Number.isFinite(rawDt)&&rawDt>0)?Math.min(.05,rawDt):0.016;prev=now;time+=dt
  fpsTick(rawDt);
- if(!S.gfx&&B&&!M.firstChild&&rawDt>0&&rawDt<.2){sceneLag+=(rawDt-sceneLag)*.02;if(sceneLag>.036&&sceneK>1){sceneCap=Math.max(1,sceneK-.5);sceneLag=.016;fit()}}
+ sceneWatch(rawDt)
  if(!M.firstChild){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,1280,720)}
  const hold=typeof artHold==='function'&&artHold() // the pictures of this fight are still on their way
  if(B){if(!M.firstChild&&!hold){try{step(dt);if(B){tracking(dt);paint()}}catch(err){console.error('[Bramblebound frame]',err);for(let _k=0;_k<8;_k++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}}if(B?.state==="end")celebrate(time)}

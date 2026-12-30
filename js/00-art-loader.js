@@ -21,7 +21,7 @@ function imageOf(url){
   im.addEventListener('load',()=>over('ready'))
   // A dropped request is tried again, so one network hiccup cannot leave a hero half-dressed or a creature invisible until the next reload.
   im.addEventListener('error',()=>{
-   if(tries<4)setTimeout(()=>{im.src=url+(url.includes('?')?'&':'?')+'retry='+tries},600*Math.pow(3,tries++))
+   if(tries<(navigator.onLine===false?1:4))setTimeout(()=>{im.src=url+(url.includes('?')?'&':'?')+'retry='+tries},600*Math.pow(3,tries++))
    else{console.warn('[Bramblebound] missing picture:',url);over('failed')}
   })
   if(low)im.fetchPriority='low'

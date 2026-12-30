@@ -13,7 +13,7 @@
 const NET_URL='https://cehjyodcxjrzutckohti.supabase.co',NET_KEY='sb_publishable_anh5qmUJG34LEwJ1lrEAzA_V1N16-uh'
 const netShown=()=>!!(NET_URL&&NET_KEY)||location.hostname==='localhost' // no button on the real page before there is a project
 const NET_VER=(document.currentScript?.src.match(/atlas(\d+)/)||[])[1]||'0'
-const NET_SECONDS=40,NET_AWAY=60,NET_HP=3,NET_STORE='bramble.room'
+const NET_SECONDS=40,NET_AWAY=90,NET_HP=3,NET_STORE='bramble.room'
 const NET={code:'',id:'',host:false,link:null,up:false,peer:null,seen:0,rdy:false,live:false,passive:true,v:0,m:'',st:null,last:null,q:[],pose:null,say:'',sentAt:0,again:0,turnAt:0,until:0,hiAt:0,openAt:0}
 const netOn=()=>mode===14&&!!B&&NET.live
 const netNow=()=>performance.now()
@@ -24,27 +24,33 @@ function linkLocal(code,on){
  const c=new BroadcastChannel('bramble-'+code);c.onmessage=e=>on(e.data);setTimeout(()=>netUp(true))
  return {send:m=>c.postMessage(m),close:()=>c.close()}
 }
-// Supabase Realtime, spoken directly: join one channel, pass messages on, come back by itself after a break
+// Supabase Realtime, spoken directly: join one channel, pass messages on, come back by itself after a break.
+// A line can die without a word (a phone changing networks, an app in the background). So every heartbeat has to be answered, or a new line is opened.
 function linkCloud(code,on){
- const topic='realtime:bramble-'+code;let ws,ref=0,join='',beat=0,shut=false,tries=0,open=false
+ const topic='realtime:bramble-'+code;let ws,ref=0,join='',beat=0,again=0,shut=false,tries=0,open=false,heard=0
  const push=(event,payload,t=topic)=>{if(ws.readyState===1)ws.send(JSON.stringify({topic:t,event,payload,ref:String(++ref),join_ref:join}))}
+ const drop=()=>{clearInterval(beat);clearTimeout(again);open=false;if(ws){ws.onopen=ws.onmessage=ws.onclose=null;try{ws.close()}catch{}}}
+ const later=()=>{drop();if(shut)return;netUp(false);again=setTimeout(go,Math.min(8000,600*Math.pow(2,tries++)))}
  const go=()=>{
-  if(shut)return
-  ws=new WebSocket(NET_URL.replace(/^http/,'ws').replace(/\/$/,'')+'/realtime/v1/websocket?apikey='+encodeURIComponent(NET_KEY)+'&vsn=1.0.0')
-  ws.onopen=()=>{join=String(ref+1);push('phx_join',{config:{broadcast:{ack:false,self:false},presence:{key:''},private:false}});clearInterval(beat);beat=setInterval(()=>push('heartbeat',{},'phoenix'),25000)}
+  drop();if(shut)return
+  const mine=ws=new WebSocket(NET_URL.replace(/^http/,'ws').replace(/\/$/,'')+'/realtime/v1/websocket?apikey='+encodeURIComponent(NET_KEY)+'&vsn=1.0.0')
+  heard=netNow()
+  beat=setInterval(()=>{if(netNow()-heard>22000)return later();push('heartbeat',{},'phoenix')},8000)
+  ws.onopen=()=>{heard=netNow();join=String(ref+1);push('phx_join',{config:{broadcast:{ack:false,self:false},presence:{key:''},private:false}})}
   ws.onmessage=e=>{
+   if(ws!==mine)return;heard=netNow()
    let m;try{m=JSON.parse(e.data)}catch{return}
-   if(m.event==='phx_reply'&&m.ref===join){open=m.payload?.status==='ok';if(open)tries=0;else{console.warn('[Bramblebound online]',m.payload);ws.close()}netUp(open)}
+   if(m.event==='phx_reply'&&m.ref===join){if(m.payload?.status==='ok'){open=true;tries=0;netUp(true)}else{console.warn('[Bramblebound online]',m.payload);later()}}
    else if(m.event==='broadcast'&&m.topic===topic&&m.payload?.event==='m')on(m.payload.payload)
-   else if((m.event==='phx_error'||m.event==='phx_close')&&m.topic===topic)ws.close()
+   else if((m.event==='phx_error'||m.event==='phx_close')&&m.topic===topic)later()
   }
-  ws.onclose=()=>{open=false;clearInterval(beat);if(shut)return;netUp(false);setTimeout(go,Math.min(8000,600*Math.pow(2,tries++)))}
+  ws.onclose=later
  }
  go()
- return {send:m=>{if(open)push('broadcast',{type:'broadcast',event:'m',payload:m})},close(){shut=true;clearInterval(beat);ws.close()}}
+ return {send:m=>{if(open)push('broadcast',{type:'broadcast',event:'m',payload:m})},renew(){tries=0;netUp(false);go()},close(){shut=true;drop()}}
 }
 function netUp(on){
- if(NET.up===on)return;NET.up=on
+ if(NET.up===on)return;NET.up=on;if(on)NET.upAt=netNow()
  if(on&&!NET.peer&&!NET.host)netHi()
  if(page==='online'&&!B)netDraw()
 }
@@ -360,10 +366,12 @@ function netBar(s){
 let netTickAt=netNow()
 setInterval(()=>{
  const t=netNow(),gone=(t-netTickAt)/1000;netTickAt=t;if(!NET.code)return
+ // this page itself was asleep (another app, a closed laptop): the others were not away, so their clocks start again and the line is made new
+ if(gone>8){NET.seen=t;NET.turnAt+=gone*1000;NET.renewAt=t;NET.link?.renew?.()}
  if(t-NET.sentAt>1900||NET.live)if(NET.peer)netSend({t:'ping',v:NET.v,m:NET.m})
  if(!NET.peer&&!NET.host){
   if(NET.up&&t-NET.hiAt>1500)netHi()
-  if(t-NET.openAt>12000){const c=NET.code,up=NET.up;netLeave(false);NET.say=up?`There is no open room ${c}. Ask your friend for the code again.`:'No connection to the arena. Check your internet and try again.';netDraw()}
+  if(NET.up?t-NET.upAt>15000:t-NET.openAt>45000){const c=NET.code,up=NET.up;netLeave(false);NET.say=up?`There is no open room ${c}. Ask your friend for the code again.`:'No connection to the arena. Check your internet and try again.';netDraw()}
   return
  }
  const quiet=(t-NET.seen)/1000
@@ -374,6 +382,7 @@ setInterval(()=>{
  }
  if(!netOn()||B.state==='end')return
  if(!NET.up||quiet>8){
+  if(NET.up&&quiet>12&&t-(NET.renewAt||0)>16000){NET.renewAt=t;NET.link?.renew?.()} // perhaps it is our own line
   const left=Math.ceil(NET_AWAY-quiet);netBar(NET.up?`${B.units[1].name} lost the connection. Waiting ${Math.max(0,left)} seconds`:'You lost the connection. Trying again')
   if(left<=0)NET.up?netFinish(true,'idle'):netOver(null)
  }else{
@@ -436,6 +445,8 @@ setInterval(()=>{
  // An open menu does not stop the clock when somebody else is waiting
  frame=function(now){
   const last=prev;core.frame(now)
+  // a slow device draws fewer pictures, but its fight must not run in slow motion while somebody waits
+  const more=(now-last)/1000-.05;if(more>0&&more<1&&netOn()&&!M.firstChild&&B.state!=='end'&&(typeof artFight==='undefined'||artFight?.open))step(Math.min(.15,more))
   if(netOn()&&M.firstChild&&B.state!=='end'&&(typeof artFight==='undefined'||artFight?.open))try{step(clamp((now-last)/1000||0,0,.05))}catch(e){console.error('[Bramblebound online]',e)}
  }
  pause=function(...a){
