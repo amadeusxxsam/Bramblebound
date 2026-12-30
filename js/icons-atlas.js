@@ -95,3 +95,5 @@ function blueprintIconId(itemOrId) {
   const full = `bp_t${t}_${slotKey}`;
   return hasAtlasIcon(full) ? full : 'bp_gear_scroll';
 }
+
+for (const s of ICON_SHEETS) s[0] = artUrl(s[0]); // smaller sheets on phones

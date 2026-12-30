@@ -8,6 +8,14 @@ const ART={all:new Map(),queue:[],busy:0,low:0,open:false}
 const ART_ASKS=['complete','naturalWidth','naturalHeight','width','height']
 const ART_SIZE=typeof HTMLImageElement==='undefined'?null:Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'naturalWidth')
 
+// Phones get smaller copies of the very largest pictures, from images/phone/: unpacked, one boss sheet or the world map takes about 50 MB
+// of graphics memory, and a phone that runs out of it leaves holes in the picture.
+const ART_PHONE=typeof matchMedia==='function'&&(matchMedia('(pointer:coarse)').matches||/Android|iPhone/.test(navigator.userAgent))&&Math.min(screen.width,screen.height)<600
+const ART_SMALL=new Set(('biomes/world-map enemies/sporewick-sovereign-idle-strip enemies/sporewick-sovereign-cast-grid enemies/sporewick-sovereign-attack2-grid enemies/honeybolt-matriarch-idle-strip enemies/honeybolt-matriarch-cast-grid enemies/honeybolt-matriarch-attack2-grid '
+ +'enemies/hexcoil-warden-idle-strip enemies/hexcoil-warden-cast-grid enemies/hexcoil-warden-attack2-grid enemies/monolith-crusher-attack-grid enemies/waxguard-sentinel-march enemies/resin-crusher-march ui/market/merchant_idle ui/market/merchant_sold '
+ +'icons/sheet_materials icons/sheet_weapons1 icons/sheet_weapons2_offhands icons/sheet_armor_masks_cons icons/sheet_gloves_boots_back_jewel icons/sheet_forge_icons').split(' ').map(n=>'images/'+n+'.webp'))
+const artUrl=url=>ART_PHONE&&ART_SMALL.has(url.split('?')[0])?url.replace('images/','images/phone/'):url
+
 function imageOf(url){
  if(typeof Image==='undefined')return null
  const old=ART.all.get(url);if(old)return old
@@ -21,11 +29,11 @@ function imageOf(url){
   im.addEventListener('load',()=>over('ready'))
   // A dropped request is tried again, so one network hiccup cannot leave a hero half-dressed or a creature invisible until the next reload.
   im.addEventListener('error',()=>{
-   if(tries<(navigator.onLine===false?1:4))setTimeout(()=>{im.src=url+(url.includes('?')?'&':'?')+'retry='+tries},600*Math.pow(3,tries++))
+   if(tries<(navigator.onLine===false?1:4))setTimeout(()=>{im.src=artUrl(url)+(url.includes('?')?'&':'?')+'retry='+tries},600*Math.pow(3,tries++))
    else{console.warn('[Bramblebound] missing picture:',url);over('failed')}
   })
   if(low)im.fetchPriority='low'
-  im.src=url
+  im.src=artUrl(url)
  }
  for(const k of ART_ASKS)Object.defineProperty(im,k,{configurable:true,get(){im.wake();return im[k]}})
  im.decode=()=>{im.wake();return im.decode()}

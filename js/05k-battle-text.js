@@ -93,7 +93,8 @@ function stChip(key,n,turns,x,y,s,al,c=ctx){
 const PLATE_W=124
 const btMouse={x:0,y:0,on:false}
 addEventListener('pointermove',e=>{const el=document.getElementById('arena');if(!el||!B||e.pointerType==='touch'){btMouse.on=false;return}const r=el.getBoundingClientRect();btMouse.x=(e.clientX-r.left)*VW/r.width;btMouse.y=(e.clientY-r.top)*720/r.height;btMouse.on=e.target===el},{passive:true})
-const plateK=()=>clamp(.84*camNear()/B.zoom,1,1.45),popK=()=>clamp(.9*camNear()/B.zoom,1,1.55)
+// (on phones the plates and numbers are a fifth larger still)
+const plateK=()=>clamp(.84*camNear()/B.zoom,1,1.45)*(PHONE?1.2:1),popK=()=>clamp(.9*camNear()/B.zoom,1,1.55)*(PHONE?1.15:1)
 function bar(x,y,w,h,f,ghost,top,low,back='#1a0d17'){
  ctx.beginPath();ctx.roundRect(x-2,y-2,w+4,h+4,(h+4)/2);ctx.fillStyle='#0d0610ee';ctx.fill();ctx.beginPath();ctx.roundRect(x,y,w,h,h/2);ctx.fillStyle=back;ctx.fill()
  if(!(f>0||ghost>0))return

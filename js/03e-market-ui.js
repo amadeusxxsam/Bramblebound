@@ -150,7 +150,7 @@ function mkChestItem(tier){
 // clip at 10 that plays once after a purchase, when he pockets the coin.
 const MK_MAN={w:290,h:462,idle:{n:60,fps:12},sold:{n:30,fps:10}}
 let mkSoldAt=-1e9,mkIdleAt=0,mkFace='man'
-const mkManSheet=k=>{const s=MK_MAN[k];if(!s.img){s.img=new Image();s.img.src=`images/ui/market/merchant_${k}.webp?v=atlas162`}return s.img}
+const mkManSheet=k=>{const s=MK_MAN[k];if(!s.img){s.img=new Image();s.img.src=artUrl(`images/ui/market/merchant_${k}.webp?v=atlas162`)}return s.img}
 const mkKeeper=()=>`<span class="mk-man" aria-hidden="true"><canvas width="${MK_MAN.w}" height="${MK_MAN.h}"></canvas></span>`
 function mkManDraw(now){
  const cv=M.querySelector('.mk-man canvas');if(!cv)return false
@@ -159,7 +159,7 @@ function mkManDraw(now){
  const k=still?0:Math.floor((now-mkIdleAt)/1000*MK_MAN.idle.fps)%MK_MAN.idle.n,s=Math.floor(t*MK_MAN.sold.fps),mix=sold?clamp(t/.18,0,1):t<len+.25?clamp(1-(t-len)/.25,0,1):0
  const key=k+'|'+(mix?s+'|'+mix.toFixed(2):''),idle=mkManSheet('idle'),clip=mkManSheet('sold')
  if(cv._key===key||!idle.complete||!idle.naturalWidth)return true
- const c=cv.getContext('2d'),put=(im,i)=>c.drawImage(im,(i%10)*MK_MAN.w,Math.floor(i/10)*MK_MAN.h,MK_MAN.w,MK_MAN.h,0,0,MK_MAN.w,MK_MAN.h);cv._key=key
+ const c=cv.getContext('2d'),put=(im,i)=>{const w=im.naturalWidth/10,h=im.naturalHeight/(im===idle?6:3);c.drawImage(im,(i%10)*w,Math.floor(i/10)*h,w,h,0,0,MK_MAN.w,MK_MAN.h)};cv._key=key
  c.globalAlpha=1;c.clearRect(0,0,cv.width,cv.height);if(mix<1)put(idle,Math.max(0,k));if(mix&&clip.naturalWidth){c.globalAlpha=mix;put(clip,Math.min(s,MK_MAN.sold.n-1));c.globalAlpha=1}
  return true
 }

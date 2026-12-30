@@ -22,9 +22,10 @@ let VW=1280,PHONE=false,fitProbe=null,camUser=1,camLow=.6
 const PHONE_TOUCH=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/.test(navigator.userAgent)
 const camNear=()=>PHONE?1.25:1,camFrame=()=>Math.min(camNear(),VW/1280),camFit=W=>clamp(VW/W,.44,1) // nearer | nearer without losing the sides of a framed shot | the whole field
 try{const v=+localStorage.getItem('bramble.cam');if(v>=.6&&v<=1.8)camUser=v}catch{}
-let sceneK=1,sceneCap=2,sceneN=0,sceneT=0,sceneTry=null,sceneDone=false
-try{const o=JSON.parse(localStorage.getItem('bramble.scene')||'null');if(o&&Date.now()-o.at<2592e5&&o.cap>=.6&&o.cap<=2)sceneCap=o.cap}catch{}
-function sceneReset(){sceneCap=2;sceneK=0;sceneN=sceneT=0;sceneTry=null;sceneDone=false;try{localStorage.removeItem('bramble.scene')}catch{}}
+let sceneK=1,sceneCap=2,sceneN=0,sceneT=0,sceneTry=null,sceneDone=false,sceneLite=false // sceneLite: a phone for which fewer pixels were not enough goes without haze, rays and most of the dust
+try{const o=JSON.parse(localStorage.getItem('bramble.scene')||'null');if(o&&Date.now()-o.at<2592e5&&o.cap>=.6&&o.cap<=2){sceneCap=o.cap;sceneLite=!!o.lite}}catch{}
+function sceneNote(){try{localStorage.setItem('bramble.scene',JSON.stringify({cap:sceneCap,lite:sceneLite,at:Date.now()}))}catch{}}
+function sceneReset(){sceneCap=2;sceneK=0;sceneN=sceneT=0;sceneTry=null;sceneDone=false;sceneLite=S.gfx===2&&PHONE;try{localStorage.removeItem('bramble.scene')}catch{}}
 // Looks at 90 frames at a time. Under about 42 a second the picture gets fewer pixels; if that was no help (a screen locked to 30, a busy processor) it goes back.
 function sceneWatch(d){
  if(S.gfx||sceneDone||!B||M.firstChild||document.hidden||!(d>0&&d<.2))return
@@ -32,9 +33,10 @@ function sceneWatch(d){
  const lag=sceneT/sceneN;sceneN=sceneT=0
  if(sceneTry){
   const was=sceneTry;sceneTry=null
-  if(lag>was.lag*.93){sceneCap=was.cap;sceneDone=true;fit();return}
-  try{localStorage.setItem('bramble.scene',JSON.stringify({cap:sceneCap,at:Date.now()}))}catch{}
+  if(lag>was.lag*.93){sceneCap=was.cap;sceneDone=true;sceneLite=PHONE;fit();sceneNote();return}
+  sceneNote()
  }
+ if(PHONE&&lag>.024&&sceneK<=.61&&!sceneLite){sceneLite=true;sceneNote()}
  if(lag>.024&&sceneK>.61){sceneTry={lag,cap:sceneCap};sceneCap=sceneK>1?Math.max(1,sceneK-.5):Math.max(.6,sceneK-.2);fit()}
 }
 {
@@ -46,6 +48,7 @@ function fit(){
  const [vw,vh]=viewSize();if(!(vw>0&&vh>0))return
  const wide=clamp(Math.round(vw/vh*180)*4,1280,1872),z=wide>1280&&wide<1872?Math.max(vw/wide,vh/720):Math.min(vw/wide,vh/720),root=document.documentElement
  PHONE=PHONE_TOUCH&&Math.min(vw,vh)<600
+ if(PHONE&&S.gfx===2)sceneLite=true // "Fastest"
  const cap=PHONE?Math.min(1.5,sceneCap):sceneCap,k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,S.gfx===2?.7:S.gfx?1:Math.min(1,cap),S.gfx===2?.7:S.gfx?2:cap),cv=ctx.canvas
  G.style.transform='translate(-50%,-50%) scale('+z+')'
  if(k!==sceneK||wide!==VW||!cv.style.width){VW=wide;sceneK=k;G.style.width=cv.style.width=VW+'px';cv.style.height='720px';cv.width=Math.round(VW*k);cv.height=Math.round(720*k);ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'}
@@ -398,6 +401,7 @@ function fpsTick(d){
 }
 function frame(now){
  requestAnimationFrame(frame)
+ if(PHONE&&now-prev<10)return // a 120 Hz phone would do all the work twice
  tick6();let rawDt=(now-prev)/1000;let dt=(Number.isFinite(rawDt)&&rawDt>0)?Math.min(.05,rawDt):0.016;prev=now;time+=dt
  fpsTick(rawDt);
  sceneWatch(rawDt)
@@ -2001,7 +2005,10 @@ function paint(){
 let u=actor(),t=time;ctx.save()
  const shk=B.shake>.15?Math.min(24,B.shake):0;if(shk)ctx.translate(shk*(.3*sin(t*67)+.18*sin(t*103+1.7)),shk*(.32*sin(t*79+.8)+.16*sin(t*113+2.9))) // a quick, smooth rattle
  if(world>=3){ctx.globalCompositeOperation='soft-light';rect(0,0,VW,720,['','#9e5cf9aa','#ffe558b0','#39efb6cc','#ff7c8acd','#4d64a4e6','#d88b3acd'][Math.floor(world/3)]);ctx.globalCompositeOperation='source-over'}
- weather(t);ctx.translate(VW/2,480);let rTilt=(B.tilt||0)+(shk>6?Math.min(1,(shk-6)/10)*.005*sin(t*59):0);if(Math.abs(rTilt)>.0004)ctx.rotate(rTilt);ctx.scale(B.zoom,B.zoom);ctx.translate(-B.pan,-(B.panY??480));B.nightLights=[];landscape(t);if(B.dirty)terrain();ctx.drawImage(land,0,0);if(typeof drawBiomePools==='function')drawBiomePools(t)
+ if(!skyReady())weather(t) // the painted background covers it completely, so with the painting there it was only lost time
+ ctx.translate(VW/2,480);let rTilt=(B.tilt||0)+(shk>6?Math.min(1,(shk-6)/10)*.005*sin(t*59):0);if(Math.abs(rTilt)>.0004)ctx.rotate(rTilt);ctx.scale(B.zoom,B.zoom);ctx.translate(-B.pan,-(B.panY??480));B.nightLights=[];landscape(t);if(B.dirty){terrain();B.landTop=null}
+ // the ground picture is empty sky down to the highest hill, and even empty pixels cost a phone time
+ if(PHONE){B.landTop??=clamp(Math.floor(B.h.reduce((a,b)=>a<b?a:b,1440))-170,0,1200);ctx.drawImage(land,0,B.landTop,land.width,1440-B.landTop,0,B.landTop,land.width,1440-B.landTop)}else ctx.drawImage(land,0,0);if(typeof drawBiomePools==='function')drawBiomePools(t)
  if(typeof drawAtmosphereDrop2==='function')drawAtmosphereDrop2()
  for(let a of alive()){
  let x=clamp(a.x+(a._slide||0),78,worldW()-78),y=heroGrow(a)>1?a.y-heroTop(a)-56:a.y-a.size*327-52
@@ -2097,7 +2104,7 @@ let u=actor(),t=time;ctx.save()
  ctx.restore()
  if(typeof drawScreenPostDrop2==='function')drawScreenPostDrop2()
  if(B.state!=='end'&&B.state!=='ready')numbers()
- if(typeof drawBattleMinimap==='function'&&B.state!=='end')drawBattleMinimap()
+ if(typeof drawBattleMinimap==='function'&&B.state!=='end'&&(!PHONE||t-(B._miniAt||-1)>.12||t<B._miniAt)){B._miniAt=t;drawBattleMinimap()}
   if(B.state==='cinema'){solar(t,u)}
  if(B.state==='flight'){
  let shot=B.shots.find(p=>p.age>=0)

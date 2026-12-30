@@ -885,9 +885,10 @@ function petArt(c,x,y,size,t,o){
    }
   }
   // the Matriarch carries a golden rim that follows her outline
-  if(k===34&&!profile){c.shadowColor='rgba(255,188,40,'+(0.55+0.15*sin(t*2.6))+')';c.shadowBlur=16}
-  if(k===22&&!profile){c.shadowColor='rgba(70,240,220,'+(0.36+0.12*sin(t*2.2))+')';c.shadowBlur=11}
-  if(k===46&&!profile){c.shadowColor='rgba(110,240,255,'+(0.42+0.13*sin(t*2.3))+')';c.shadowBlur=13}
+  const rim=!profile&&!PHONE // a live blur round a body this big is the dearest thing a phone can be asked for; the glow behind it stays
+   if(k===34&&rim){c.shadowColor='rgba(255,188,40,'+(0.55+0.15*sin(t*2.6))+')';c.shadowBlur=16}
+  if(k===22&&rim){c.shadowColor='rgba(70,240,220,'+(0.36+0.12*sin(t*2.2))+')';c.shadowBlur=11}
+  if(k===46&&rim){c.shadowColor='rgba(110,240,255,'+(0.42+0.13*sin(t*2.3))+')';c.shadowBlur=13}
   const drawBody=()=>{
   if(useStrip){
    const fps=animFps

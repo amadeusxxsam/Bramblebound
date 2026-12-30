@@ -28,7 +28,7 @@ addEventListener('offline',offBar);addEventListener('online',offBar);setTimeout(
 /* ---------- Everything for the road ---------- */
 async function offList(){
  if(OFF.list)return OFF.list
- const j=await (await fetch('data/files.json',{cache:'no-cache'})).json();return OFF.list=Object.entries(j.files)
+ const j=await (await fetch('data/files.json',{cache:'no-cache'})).json();return OFF.list=Object.entries(j.files).filter(([f])=>f.startsWith('images/phone/')?ART_PHONE:!(ART_PHONE&&ART_SMALL.has(f))) // each device takes only its own size of the largest pictures
 }
 // The starter pack: everything except what only appears from the third biome on. Which pictures those are is read from the game's own tables,
 // so a new biome sorts itself in.
@@ -50,7 +50,7 @@ function offLater(){
 async function offMissing(pack='all'){
  const c=await caches.open('bramble-files'),base=new URL('./',location).href,have=new Set((await c.keys()).map(k=>k.url.split('?')[0]))
  const list=await offList(),later=pack==='start'?offLater():null
- return list.filter(([f])=>!have.has(new URL(f,base).href)&&!later?.has(f))
+ return list.filter(([f])=>!have.has(new URL(f,base).href)&&!later?.has(f.replace('images/phone/','images/')))
 }
 async function offline(){
  page='offline'

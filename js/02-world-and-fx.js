@@ -52,11 +52,14 @@ function light(x,y,r,c,ry=r){
 }
 // The painted background with its fixed tints already on it: one picture instead of three layers over the whole screen
 const _backInks=new Map()
-function bakedBack(bg,tint,night){
- const key=bg.src+'|'+tint+'|'+night;let cv=_backInks.get(key);if(cv)return cv
- cv=document.createElement('canvas');cv.width=bg.naturalWidth;cv.height=bg.naturalHeight;const q=cv.getContext('2d'),W=cv.width,H=cv.height
- q.drawImage(bg,0,0);q.fillStyle=tint;q.fillRect(0,0,W,H)
+// On phones it is made exactly as large as it is shown (w, h) and also carries the soft shade that landscape() lays over it elsewhere.
+function bakedBack(bg,tint,night,w=0,h=0,ray=null,wide=1){
+ const key=[bg.src,tint,night,w,h,ray].join('|');let cv=_backInks.get(key);if(cv)return cv
+ cv=document.createElement('canvas');cv.width=w||bg.naturalWidth;cv.height=h||bg.naturalHeight;const q=cv.getContext('2d'),W=cv.width,H=cv.height
+ q.imageSmoothingQuality='high';q.drawImage(bg,0,0,W,H);q.fillStyle=tint;q.fillRect(0,0,W,H)
  if(night){const top=H*44/808,g=q.createLinearGradient(0,top,0,H-top);g.addColorStop(0,'rgba(4,7,18,0.12)');g.addColorStop(.45,'rgba(4,8,20,0.22)');g.addColorStop(1,'rgba(3,5,14,0.42)');q.fillStyle=g;q.fillRect(0,0,W,H)}
+ if(w){const g=q.createLinearGradient(0,H*.22,0,H*.76);g.addColorStop(0,'#0e112416');g.addColorStop(.38,'#27254706');g.addColorStop(.85,'#17153444');q.fillStyle=g;q.fillRect(0,0,W,H)
+  if(ray){const z=W/wide,x0=(wide-VW)/2;q.globalCompositeOperation='lighter';for(let r=0;r<3;r++)q.drawImage(rayInk(ray),(140+r*410*VW/1280+x0)*z,x0*.56*z,310*z,580*z)}}
  if(_backInks.size>2)_backInks.delete(_backInks.keys().next().value);_backInks.set(key,cv);return cv
 }
 // One ray of light from the sky with feathered sides, 310 by 580
@@ -701,6 +704,9 @@ function laserHitProps(x1,y1,x2,y2){
  }
  return hitCount
 }
+// how much of the floating dust, spores, stars and mist is drawn: half on phones, a quarter on one that still cannot keep up
+const few=()=>PHONE?sceneLite?.25:.5:1
+const skyReady=()=>{const b=clamp(B.biomeIdx??world??0,0,7),n=B.isNight?B.arenaBg?ARENA_BG_NIGHT:BIOME_NIGHT_BG_ARTS[b]:null,a=B.arenaBg&&arenaBg();return !!(a&&a.naturalWidth||n&&n.naturalWidth||BIOME_BG_ARTS[b]?.naturalWidth)}
 function landscape(t){
  let bIdx=clamp(B.biomeIdx??world??0,0,7),sub=B.subIdx??(stage%13)
  let bm=WORLD_BIOMES[bIdx]||WORLD_BIOMES[0]
@@ -709,7 +715,7 @@ function landscape(t){
  let nBg=(B&&B.isNight)?B.arenaBg?ARENA_BG_NIGHT:BIOME_NIGHT_BG_ARTS[bIdx]:null
  let hasNightArt=!!(nBg&&nBg.complete&&nBg.naturalWidth)
  const aBg=B.arenaBg&&arenaBg()
- let bg=aBg&&aBg.complete&&aBg.naturalWidth?aBg:hasNightArt?nBg:BIOME_BG_ARTS[bIdx]
+ let shaded=false,bg=aBg&&aBg.complete&&aBg.naturalWidth?aBg:hasNightArt?nBg:BIOME_BG_ARTS[bIdx]
  if(bg&&bg.complete&&bg.naturalWidth){
   ctx.save()
   ctx.setTransform(1,0,0,1,0,0)
@@ -719,7 +725,8 @@ function landscape(t){
   sc*=(VW+156)/1436;let dw=1436*sc,dh=808*sc;px=clamp(px,(VW-dw)/2,(dw-VW)/2)
   let dx=(VW-dw)*0.5-px,dy=(720-dh)*0.5-py
   if(mood.flip){ctx.translate(VW,0);ctx.scale(-1,1);dx=(VW-dw)*0.5+px}
-  ctx.drawImage(bakedBack(bg,mood.bgTint||'rgba(10,12,26,0.15)',!!(B&&B.isNight&&hasNightArt)),dx,dy,dw,dh)
+  const own=PHONE,big=Math.min(1,2000/(dw*sceneK))*sceneK
+  ctx.drawImage(bakedBack(bg,mood.bgTint||'rgba(10,12,26,0.15)',!!(B&&B.isNight&&hasNightArt),own?Math.round(dw*big):0,own?Math.round(dh*big):0,S.fx&&!sceneLite?atm.ray:null,dw),dx,dy,dw,dh);shaded=own
   if(mood.flip){ctx.setTransform(1,0,0,1,0,0)}
   // Full Night Sky: real night artwork support, parallax-synced bg object lights, soft haze clouds & shooting stars
   if(B&&B.isNight){
@@ -733,7 +740,7 @@ function landscape(t){
    ctx.save()
    // Twinkling starlight overlay (delicate & crisp over painted night skies)
    const starTint=bm.accent||'#d8eeff'
-   let sCnt=hasNightArt?52:88
+   let sCnt=(hasNightArt?52:88)*few()
    for(let st=0;st<sCnt;st++){
     let sx=((st*197+bIdx*83)%(VW-20))+10
     let sy=((st*113+bIdx*41)%275)+10
@@ -784,7 +791,7 @@ function landscape(t){
     ctx.globalCompositeOperation='source-over'
    }
    // Soft intermittent drifting night haze clouds (multi-stop radial plumes, zero hard edges!)
-   if(S.fx){
+   if(S.fx&&!sceneLite){
     const hazeRgb=['148,186,232','106,214,208','186,162,218','146,174,236','178,224,252','124,218,236','198,118,98','188,142,246'][bIdx]||'148,186,232'
     for(let cl=0;cl<4;cl++){
      let appear=Math.max(0,sin(t*0.16+cl*1.75)) // Appears & fades smoothly occasionally!
@@ -831,10 +838,10 @@ function landscape(t){
    ctx.restore()
   }
   // Soft atmospheric sky rays / aurora ribbons + drifting clouds in screen-parallax space
-  if(S.fx){
+  if(S.fx&&!sceneLite){
    ctx.save()
    ctx.globalCompositeOperation='lighter'
-   for(let r=0;r<3;r++){
+   if(!shaded)for(let r=0;r<3;r++){
     let rx=190+r*410+sin(t*0.22+r*2.1)*42-px*0.4
     ctx.drawImage(rayInk(atm.ray),rx-50,0)
    }
@@ -854,13 +861,13 @@ function landscape(t){
  const half=VW/2/(B.zoom||1)+30,vl=(B.pan??W/2)-half,vr=(B.pan??W/2)+half,seen=(x,r)=>x+r>vl&&x-r<vr
  let wash=ctx.createLinearGradient(0,75,0,550)
  wash.addColorStop(0,'#0e112416');wash.addColorStop(.38,'#27254706');wash.addColorStop(.85,'#17153444')
- const wl=Math.max(0,vl),wr=Math.min(W,vr);ctx.fillStyle=wash;ctx.fillRect(wl,-210,wr-wl,1750)
+ const wl=Math.max(0,vl),wr=Math.min(W,vr);if(!shaded){ctx.fillStyle=wash;ctx.fillRect(wl,-210,wr-wl,1750)}
  for(let a of alive()){
   light(a.x,a.y-70,148,'#160e3088')
  }
  // Ground-hugging evaporation mist & rising ground spores scaled across full arena width W
  if(S.fx){
-  let mistCnt=Math.round(10*wScale),mistSpan=W+60
+  let mistCnt=Math.round(10*wScale*few()),mistSpan=W+60
   for(let m=0;m<mistCnt;m++){
    let mx=((m*205+t*(10+(m%3)*4+(B.wind||0)*0.25))%mistSpan+mistSpan)%mistSpan-30
    if(!seen(mx,170))continue
@@ -871,7 +878,7 @@ function landscape(t){
   // Rising ground spores & flaring firefly/ember/starlight dots
   ctx.save()
   ctx.globalCompositeOperation='lighter'
-  let sporeCnt=Math.round(28*wScale)
+  let sporeCnt=Math.round(28*wScale*few())
   for(let j=0;j<sporeCnt;j++){
    let ph=(t*(0.18+(j%5)*0.045)+j*0.137)%1
    let gx=(j*79+stage*29)%(W-40)+20
@@ -884,7 +891,7 @@ function landscape(t){
   }
   ctx.restore()
   // Drifting ambient biome particles across mid-air
-  let pCnt=Math.round(38*wScale)
+  let pCnt=Math.round(38*wScale*few())
   for(let j=0;j<pCnt;j++){
    let x=(j*193+t*(B.wind*.41+14)+sin(t+j)*10)%W;if(x<0)x+=W;if(!seen(x,12))continue
    let y=(j*139+(bm.dir||1)*t*(13+j%8*3))%580;if(y<0)y+=580
@@ -1700,7 +1707,7 @@ function atlasApply(){
  ATLAS.tx=clamp(ATLAS.tx,Math.min(0,vw-mw),0)
  ATLAS.ty=clamp(ATLAS.ty,Math.min(0,vh-mh),0)
  let sc=(ATLAS.zoom*0.5).toFixed(4)
- st.style.transform=`translate3d(${ATLAS.tx.toFixed(1)}px,${ATLAS.ty.toFixed(1)}px,0) scale(${sc})`
+ if(mapOn())MAPCV.glide=st.classList.contains('smooth')?1:0;else st.style.transform=`translate3d(${ATLAS.tx.toFixed(1)}px,${ATLAS.ty.toFixed(1)}px,0) scale(${sc})`
  let zLbl=document.getElementById('atlasZoomLbl');if(zLbl)zLbl.textContent=Math.round(ATLAS.zoom*100)+'%'
 }
 function atlasZoomStep(delta,px=null,py=null){
@@ -1807,7 +1814,7 @@ function returnToAtlas(targetWorld){
  veil.id='battleVeil'
  veil.className='battle-veil atlas-return'
  veil.style.setProperty('--ac',bm.accent)
- veil.innerHTML=`<div class="bv-art" style="background-image:url('images/biomes/world-map.webp?v=atlas5')"></div>
+ veil.innerHTML=`<div class="bv-art" style="background-image:url('${artUrl('images/biomes/world-map.webp?v=atlas5')}')"></div>
  <div class="bv-vignette"></div>
  <div class="bv-title-float">
   <div class="bv-eyebrow">WORLD ATLAS</div>
@@ -1892,7 +1899,7 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
  let pillsHtml=WORLD_BIOMES.map((bm,bi)=>`<button class="atlas-pill${bi===world?' active':''}" style="--ac:${bm.accent}" onclick="atlasJumpBiome(${bi})"><i style="background:${bm.accent}"></i><span>${bm.name}</span></button>`).join('')
  show8(`<section class="atlas-fs">
   <div id="atlasVp" class="atlas-vp">
-   <div id="atlasStage" class="atlas-stage">
+   ${PHONE?'<canvas id="atlasCv"></canvas><div id="atlasStage" hidden></div>':`<div id="atlasStage" class="atlas-stage">
     <img src="images/biomes/world-map.webp?v=atlas5" alt="Bramblebound World Atlas" draggable="false"/>
     <svg viewBox="0 0 1000 562.5" preserveAspectRatio="none">${pathsSvg}</svg>
     ${pinsHtml}
@@ -1938,7 +1945,7 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
      <i class="al-wisp w1"></i><i class="al-wisp w2"></i><i class="al-wisp w3"></i>
      ${seq(14).map(k=>`<i class="al-mote" style="left:${(k*7.1+5)%90}%;top:${(k*13.7+8)%84}%;--d:${(3.6+(k%5)*.9).toFixed(1)}s;--dl:${(-k*.55).toFixed(2)}s"></i>`).join('')}
     </div>
-   </div>
+   </div>`}
   </div>
   <header class="atlas-topbar">
    <div class="atlas-brand">
@@ -1970,6 +1977,7 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
  setTimeout(()=>{
   let vp=document.getElementById('atlasVp'),st=document.getElementById('atlasStage')
   if(!vp)return
+  if(PHONE){MAPCV.at=null;mapGo()}
   vp.onwheel=e=>{
    e.preventDefault()
    let r=vp.getBoundingClientRect()
@@ -1984,7 +1992,7 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
    if(e.button>0)return
    if(e.isPrimary){hold.clear();ATLAS.moved=false}
    if(hold.size>1)return
-   hold.set(e.pointerId,at(e));was=mid();ATLAS.drag=true
+   hold.set(e.pointerId,at(e));was=mid();ATLAS.drag=true;if(MAPCV.glide&&MAPCV.at){Object.assign(ATLAS,MAPCV.at);MAPCV.glide=0} // caught in mid-flight
    if(st)st.classList.remove('smooth')
    vp.classList.add('grabbing')
   }
@@ -2000,7 +2008,7 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
   vp.onpointerup=vp.onpointercancel=e=>{
    if(!hold.delete(e.pointerId))return
    if(hold.size){was=mid();return}
-   if(!ATLAS.moved&&e.type==='pointerup')atlasCloseCard()
+   if(!ATLAS.moved&&e.type==='pointerup'&&!mapTap(at(e)))atlasCloseCard()
    ATLAS.drag=false;vp.classList.remove('grabbing')
   }
   vp.addEventListener('click',e=>{if(ATLAS.moved){e.stopPropagation();e.preventDefault()}},true) // letting go after a drag chooses nothing
