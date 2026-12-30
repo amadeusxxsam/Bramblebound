@@ -16,6 +16,12 @@ function toast(s){clearTimeout(toastID);$('toast').textContent=s;toastID=setTime
 // The scene keeps its 1280x720 coordinates, but its canvas gets as many pixels as the screen really shows (up to 2x), so the art
 // is never drawn small and then blown up. sceneCap drops by itself on machines that cannot keep up (see frame).
 // What it has learned about this device is kept for three days (not in the save: another device is another matter).
+// VW: how wide the scene is. It is always 720 high; 1280 on a 16:9 screen, up to 1872 on a long phone, so the picture reaches both edges.
+// PHONE: a small touch screen. The camera stands a quarter nearer there. camUser is what the player has pinched to, kept on this device.
+let VW=1280,PHONE=false,fitProbe=null,camUser=1,camLow=.6
+const PHONE_TOUCH=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/.test(navigator.userAgent)
+const camNear=()=>PHONE?1.25:1,camFrame=()=>Math.min(camNear(),VW/1280),camFit=W=>clamp(VW/W,.44,1) // nearer | nearer without losing the sides of a framed shot | the whole field
+try{const v=+localStorage.getItem('bramble.cam');if(v>=.6&&v<=1.8)camUser=v}catch{}
 let sceneK=1,sceneCap=2,sceneN=0,sceneT=0,sceneTry=null,sceneDone=false
 try{const o=JSON.parse(localStorage.getItem('bramble.scene')||'null');if(o&&Date.now()-o.at<2592e5&&o.cap>=.6&&o.cap<=2)sceneCap=o.cap}catch{}
 function sceneReset(){sceneCap=2;sceneK=0;sceneN=sceneT=0;sceneTry=null;sceneDone=false;try{localStorage.removeItem('bramble.scene')}catch{}}
@@ -37,11 +43,23 @@ function sceneWatch(d){
  if(sb&&sb.set)Object.defineProperty(ctx,'shadowBlur',{configurable:true,get(){return sb.get.call(this)/sceneK},set(v){sb.set.call(this,v*sceneK)}})
 }
 function fit(){
- const [vw,vh]=viewSize(),z=Math.min(vw/1280,vh/720),k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,S.gfx===2?.7:S.gfx?1:Math.min(1,sceneCap),S.gfx===2?.7:S.gfx?2:sceneCap),cv=ctx.canvas
+ const [vw,vh]=viewSize();if(!(vw>0&&vh>0))return
+ const wide=clamp(Math.round(vw/vh*180)*4,1280,1872),z=wide>1280&&wide<1872?Math.max(vw/wide,vh/720):Math.min(vw/wide,vh/720),root=document.documentElement
+ PHONE=PHONE_TOUCH&&Math.min(vw,vh)<600
+ const cap=PHONE?Math.min(1.5,sceneCap):sceneCap,k=clamp(Math.ceil(z*(window.devicePixelRatio||1)*4-.05)/4,S.gfx===2?.7:S.gfx?1:Math.min(1,cap),S.gfx===2?.7:S.gfx?2:cap),cv=ctx.canvas
  G.style.transform='translate(-50%,-50%) scale('+z+')'
- if(k!==sceneK||!cv.style.width){sceneK=k;cv.style.width='1280px';cv.style.height='720px';cv.width=Math.round(1280*k);cv.height=Math.round(720*k);ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'}
+ if(k!==sceneK||wide!==VW||!cv.style.width){VW=wide;sceneK=k;G.style.width=cv.style.width=VW+'px';cv.style.height='720px';cv.width=Math.round(VW*k);cv.height=Math.round(720*k);ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'}
+ root.classList.toggle('phone',PHONE);root.classList.toggle('phone-wide',PHONE&&VW>=1500);G.style.setProperty('--vx',VW/1280)
+ // the camera hole and round corners: the panels at the sides keep clear of them, the picture itself goes right to the edge
+ if(!fitProbe){fitProbe=document.createElement('div');fitProbe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';root.append(fitProbe)}
+ const p=getComputedStyle(fitProbe),turned=root.classList.contains('page-turned'),side=(vw-wide*z)/2,room=v=>Math.round(clamp((parseFloat(v)||0)-side,0,60)/z)+'px'
+ G.style.setProperty('--sl',room(turned?p.paddingTop:p.paddingLeft));G.style.setProperty('--sr',room(turned?p.paddingBottom:p.paddingRight))
 }
-onresize=fit;fit()
+// Phones report their new size late after a turn, on going full screen and when the keyboard closes, so it is looked at again a little later.
+function fitSoon(){fit();for(const ms of [120,450,1000])setTimeout(()=>{dispatchEvent(new Event('bramble-turn'));fit()},ms)}
+onresize=fit;for(const n of ['orientationchange','pageshow'])addEventListener(n,fitSoon);for(const n of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,fitSoon)
+document.addEventListener('focusout',e=>{if(PHONE_TOUCH&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName))fitSoon()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)fitSoon()})
+fit()
 function wallet(n=3){const defs=[['g',4,'Gold','cur-gold'],['d',5,'Gems','cur-gem'],['a',7,'Arena Tokens','cur-arena']];return '<div class="flex wallet">'+defs.slice(0,n).map(([k,ic,t,cls])=>`<span class="resource ${cls}" title="${t}"><span class="res-ico">${ico(ic,30)}</span><span class="res-val">${(S[k]||0).toLocaleString('en')}</span></span>`).join('')+'</div>'}
 function modal(title,body,small=false,f='home()',money=false){
  show8(`<section class="panel ${page} ${small?'dialog':''}"><div class=head><h2>${badge(({map:14,arena:7,skills:2,quests:3,profile:0,lookout:12})[page]??14,52)} ${title}</h2>${money?wallet():''}${btn('×',f,'round')}</div>${body}</section>`);keys={}
@@ -383,7 +401,7 @@ function frame(now){
  tick6();let rawDt=(now-prev)/1000;let dt=(Number.isFinite(rawDt)&&rawDt>0)?Math.min(.05,rawDt):0.016;prev=now;time+=dt
  fpsTick(rawDt);
  sceneWatch(rawDt)
- if(!M.firstChild){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,1280,720)}
+ if(!M.firstChild){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,VW,720)}
  const hold=typeof artHold==='function'&&artHold() // the pictures of this fight are still on their way
  if(B){if(!M.firstChild&&!hold){try{step(dt);if(B){tracking(dt);paint()}}catch(err){console.error('[Bramblebound frame]',err);for(let _k=0;_k<8;_k++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}}if(B?.state==="end")celebrate(time)}
  else if(!M.firstChild){
@@ -459,7 +477,7 @@ function start(m,s,rule=0){starWheelGone();duoOff();G.querySelector('.path-badge
  G.style.backgroundImage='linear-gradient(#12182c,#1c2238)';G.style.backgroundSize='100% 100%';G.style.backgroundPosition='center'
  const arenaW=(!m||m===7)?Math.round((1920+world*96+subIdx*24)/32)*32:(m===5||m===6?2400:2112)
  if(typeof land!=='undefined'&&land.width!==arenaW)land.width=arenaW
- B={W:arenaW,rule,biomeIdx:world,subIdx,isNight:subIdx>=(world===3?4:8),nightLights:[],sapZones:[],b1Act:null,drops:new Set(),pan:arenaW*0.5,panVel:0,panYVel:0,zoomVel:0,zoom:clamp(1280/arenaW,0.52,2/3),watch:arenaW*0.5,dirty:true,h:[],units:[],index:0,state:'ready',wave:1,turn:0,weather:m===7?3:s===0?0:(subIdx%4===2?2:subIdx===12?3:subIdx%2),fx:[],shots:[],wind:0,shake:0,turns:0,immovable:false}
+ B={W:arenaW,rule,biomeIdx:world,subIdx,isNight:subIdx>=(world===3?4:8),nightLights:[],sapZones:[],b1Act:null,drops:new Set(),pan:arenaW*0.5,panVel:0,panYVel:0,zoomVel:0,zoom:camFit(arenaW),watch:arenaW*0.5,dirty:true,h:[],units:[],index:0,state:'ready',wave:1,turn:0,weather:m===7?3:s===0?0:(subIdx%4===2?2:subIdx===12?3:subIdx%2),fx:[],shots:[],wind:0,shake:0,turns:0,immovable:false}
  for(let x=0;x<arenaW;x++)B.h[x]=fieldShape(x,s,arenaW)
 
  B.local=m===4 // nothing wears out between two players
@@ -570,25 +588,29 @@ function controls(){
    dialPad.onwheel=ev=>{ev.preventDefault();if(!ready())return;u.angle=clamp(u.angle+(ev.deltaY<0?2:-2),5,85)}
   }
   let el=$('arena')
-  el.onpointerdown=e=>{if(!ready()||e.button>0)return;if(move7(B.chosen)>=0||isTargetedSkill(B.chosen)){
+  const castAt=e=>{
     if(overHero(u,...aimSpot(e,el)))return aimCancel()
     let r=el.getBoundingClientRect();
-    let wx=clamp(B.pan+((e.clientX-r.left)*1280/r.width-640)/B.zoom,18,worldW()-18);
+    let wx=clamp(B.pan+((e.clientX-r.left)*VW/r.width-VW/2)/B.zoom,18,worldW()-18);
     let wy=(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom;
-    B.markY=wy;aim7(u,wx);launch();return
+    B.markY=wy;aim7(u,wx);launch()
+  }
+  el.onpointerdown=e=>{if(!ready()||e.button>0)return;if(move7(B.chosen)>=0||isTargetedSkill(B.chosen)){
+    if(e.pointerType==='touch'){el.setPointerCapture(e.pointerId);B.tap=true;return el.onpointermove(e)}
+    return castAt(e)
    }
    el.setPointerCapture(e.pointerId);B.aimWas=aimKeep(u);B.aimOff=false;B.drag=[e.clientX,e.clientY]}
   el.onpointermove=e=>{if(!ready())return;
    if(isTargetedSkill(B.chosen)&&!B.drag){
     let r=el.getBoundingClientRect();
-    B.hoverX=clamp(B.pan+((e.clientX-r.left)*1280/r.width-640)/B.zoom,18,worldW()-18);
+    B.hoverX=clamp(B.pan+((e.clientX-r.left)*VW/r.width-VW/2)/B.zoom,18,worldW()-18);
     B.hoverY=(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom;B.aimOff=e.pointerType!=='touch'&&overHero(u,...aimSpot(e,el))
     return
    }
-   if(!B.drag)return;let dx=e.clientX-B.drag[0],dy=B.drag[1]-e.clientY,r=Math.hypot(dx,dy)*1280/G.getBoundingClientRect().width;if(!B.drag[2]&&r<12)return
+   if(!B.drag)return;let dx=e.clientX-B.drag[0],dy=B.drag[1]-e.clientY,r=Math.hypot(dx,dy)*VW/G.getBoundingClientRect().width;if(!B.drag[2]&&r<12)return
    const off=B.drag[2]&&r<AIM_BACK||r>=AIM_BACK&&overHero(u,...aimSpot(e,el))&&(B.drag[3]||!overHero(u,...aimSpot({clientX:B.drag[0],clientY:B.drag[1]},el)));if(off!==B.aimOff){B.aimOff=off;if(off)chime('tick')}if(off)return;if(!overHero(u,...aimSpot(e,el)))B.drag[3]=1
    u.dir=dx<0?-1:1;u.angle=clamp(Math.round(Math.atan2(dy,Math.abs(dx))*180/Math.PI),5,85);u.power=clamp(Math.round(r/2.6),10,100);B.drag[2]=1}
-  el.onpointerup=()=>{if(B?.drag&&B.aimOff){aimCancel();return}if(B?.drag?.[2])launch();if(B)B.drag=null};el.onpointercancel=()=>{if(B){B.drag=null;B.aimOff=false}}
+  el.onpointerup=e=>{if(B?.tap){B.tap=false;if(ready()&&(move7(B.chosen)>=0||isTargetedSkill(B.chosen)))castAt(e);return}if(B?.drag&&B.aimOff){aimCancel();return}if(B?.drag?.[2])launch();if(B)B.drag=null};el.onpointercancel=()=>{if(B){B.tap=false;B.drag=null;B.aimOff=false}}
  }
  let mm=$('minimap')
  if(mm){
@@ -960,7 +982,8 @@ function blast(p){
    if(Math.hypot(pr.x-x,(pr.y-18)-y)<=rad+pr.r){
     pr.broken=true
     const drops=rollPropHarvest(pr.type,_method,_hb)
-    const pDef=PROP_HARVEST_TABLES[pr.type]
+    if(Math.abs(pr.x-B.pan)>VW/2/B.zoom+pr.r*4)continue
+   const pDef=PROP_HARVEST_TABLES[pr.type]
     burst(pr.x,pr.y-16,pDef?.accent||'#ffe28a',16)
     lootBurst(pr,drops)
     drops.forEach(dr=>{
@@ -1977,8 +2000,8 @@ function drawHarvestProp(pr,def,t,shimmer){
 function paint(){
 let u=actor(),t=time;ctx.save()
  const shk=B.shake>.15?Math.min(24,B.shake):0;if(shk)ctx.translate(shk*(.3*sin(t*67)+.18*sin(t*103+1.7)),shk*(.32*sin(t*79+.8)+.16*sin(t*113+2.9))) // a quick, smooth rattle
- if(world>=3){ctx.globalCompositeOperation='soft-light';rect(0,0,1280,720,['','#9e5cf9aa','#ffe558b0','#39efb6cc','#ff7c8acd','#4d64a4e6','#d88b3acd'][Math.floor(world/3)]);ctx.globalCompositeOperation='source-over'}
- weather(t);ctx.translate(640,480);let rTilt=(B.tilt||0)+(shk>6?Math.min(1,(shk-6)/10)*.005*sin(t*59):0);if(Math.abs(rTilt)>.0004)ctx.rotate(rTilt);ctx.scale(B.zoom,B.zoom);ctx.translate(-B.pan,-(B.panY??480));B.nightLights=[];landscape(t);if(B.dirty)terrain();ctx.drawImage(land,0,0);if(typeof drawBiomePools==='function')drawBiomePools(t)
+ if(world>=3){ctx.globalCompositeOperation='soft-light';rect(0,0,VW,720,['','#9e5cf9aa','#ffe558b0','#39efb6cc','#ff7c8acd','#4d64a4e6','#d88b3acd'][Math.floor(world/3)]);ctx.globalCompositeOperation='source-over'}
+ weather(t);ctx.translate(VW/2,480);let rTilt=(B.tilt||0)+(shk>6?Math.min(1,(shk-6)/10)*.005*sin(t*59):0);if(Math.abs(rTilt)>.0004)ctx.rotate(rTilt);ctx.scale(B.zoom,B.zoom);ctx.translate(-B.pan,-(B.panY??480));B.nightLights=[];landscape(t);if(B.dirty)terrain();ctx.drawImage(land,0,0);if(typeof drawBiomePools==='function')drawBiomePools(t)
  if(typeof drawAtmosphereDrop2==='function')drawAtmosphereDrop2()
  for(let a of alive()){
  let x=clamp(a.x+(a._slide||0),78,worldW()-78),y=heroGrow(a)>1?a.y-heroTop(a)-56:a.y-a.size*327-52
@@ -2009,6 +2032,7 @@ let u=actor(),t=time;ctx.save()
  if(B.props&&B.props.length){
   for(const pr of B.props){
    const gone=pr.broken?(time-(pr._brk??-9))/.2:0;if(gone>=1)continue
+   if(Math.abs(pr.x-B.pan)>VW/2/B.zoom+pr.r*4)continue
    const pDef=PROP_HARVEST_TABLES[pr.type]||PROP_HARVEST_TABLES.log
    const py=floorAt(pr.x),shimmer=0.55+0.45*Math.sin(t*3.2+pr.phase)
    ctx.save();ctx.translate(pr.x,py);if(gone){ctx.globalAlpha=1-gone;ctx.scale(1+gone*.45,1-gone*.55)}
@@ -2078,7 +2102,7 @@ let u=actor(),t=time;ctx.save()
  if(B.state==='flight'){
  let shot=B.shots.find(p=>p.age>=0)
  if(shot&&(shot.y-480)*B.zoom+480<94){
- let sx=clamp(640+(shot.x-B.pan)*B.zoom,40,1240)
+ let sx=clamp(VW/2+(shot.x-B.pan)*B.zoom,40,VW-40)
  textAt(shot.vy<0?'▲':'▼',sx,122,28,'#ffdd58')
  light(sx,117,29,'#ffad0066')
  }

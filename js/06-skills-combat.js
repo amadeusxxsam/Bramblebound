@@ -3099,9 +3099,9 @@ function stepDrop2(dt) {
     if (!B.ultIntro.camCut && B.ultIntro.t >= 0.28 && B.ultIntro.camStage) {
       B.ultIntro.camCut = true;
       const cs = B.ultIntro.camStage;
-      const W = worldW(), minZ = clamp(1280 / W, 0.44, 2 / 3);
-      const zCut = clamp(cs.zoom || minZ, minZ, 1.22);
-      const margin = 640 / zCut;
+      const W = worldW(), minZ = camFit(W);
+      const zCut = clamp((cs.zoom || minZ) * camFrame(), minZ, 1.22 * camNear());
+      const margin = VW / 2 / zCut;
       B.zoom = zCut; B.zoomVel = 0;
       B.pan = clamp(cs.x ?? W * 0.5, margin, W - margin); B.panVel = 0;
       B.panY = cs.y ?? 468; B.panYVel = 0;
@@ -5631,7 +5631,7 @@ function drawDrop2Overlay(u) {
         const lane = s % 2 === 0 ? (18 + (s * 29) % 190) : (510 + (s * 31) % 192);
         const len = 75 + (s % 5) * 44;
         const speed = 1550 + (s % 4) * 420;
-        const rawX = ((s * 211 - dir * time * speed) % 1560 + 1560) % 1560 - 140;
+        const rawX = ((s * 211 - dir * time * speed) % (VW + 280) + VW + 280) % (VW + 280) - 140;
         const alpha = (0.18 + (s % 4) * 0.11) * inten;
         const g = ctx.createLinearGradient(rawX, lane, rawX + dir * len, lane);
         g.addColorStop(0, col + '00');
@@ -5657,11 +5657,11 @@ function drawDrop2Overlay(u) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#040208';
-    ctx.fillRect(0, 0, 1280, barH);
-    ctx.fillRect(0, 720 - barH, 1280, barH);
+    ctx.fillRect(0, 0, VW, barH);
+    ctx.fillRect(0, 720 - barH, VW, barH);
     ctx.fillStyle = us.col + '88';
-    ctx.fillRect(0, barH - 2, 1280, 2);
-    ctx.fillRect(0, 720 - barH, 1280, 2);
+    ctx.fillRect(0, barH - 2, VW, 2);
+    ctx.fillRect(0, 720 - barH, VW, 2);
     ctx.restore();
   }
 
@@ -5680,11 +5680,12 @@ function drawDrop2Overlay(u) {
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate((VW - 1280) / 2, 0); // the card is laid out for 1280 and stands in the middle
 
     // Pitch-black velvet backdrop
     ctx.globalAlpha = bgAlpha;
     ctx.fillStyle = '#030208';
-    ctx.fillRect(0, 0, 1280, 720);
+    ctx.fillRect(-300, 0, 1880, 720);
 
     // Subtle breathing radial aura behind title in the class accent hue
     const breath = 0.88 + 0.12 * Math.sin(t * 4.2);
@@ -5810,7 +5811,7 @@ function drawAtmosphereDrop2() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = clamp(B.dim, 0, 0.78);
   ctx.fillStyle = B.cam?.dimCol || '#090616';
-  ctx.fillRect(-32, -32, 1344, 784);
+  ctx.fillRect(-32, -32, VW + 64, 784);
   ctx.restore();
   const lx = B.lightX != null ? B.lightX : (B.cam ? B.cam.lightX : null);
   if (lx != null) {
@@ -5954,7 +5955,7 @@ function drawScreenPostDrop2() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = clamp(B.flash, 0, 0.55);
   ctx.fillStyle = B.flashCol || '#fff6d6';
-  ctx.fillRect(0, 0, 1280, 720);
+  ctx.fillRect(0, 0, VW, 720);
   ctx.restore();
 }
 

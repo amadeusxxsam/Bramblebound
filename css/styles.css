@@ -8750,3 +8750,21 @@ p.bi-name{border-radius:23px;background:#0d0a0ce6;box-shadow:inset 0 0 0 1.5px #
 .lan-side{width:380px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;color:#f0e4cb}.lan-side h2{font-size:27px;line-height:1.1;color:#fff0cb}.lan-side ol,.lan-side p{margin:0;font-size:18px;line-height:1.5}.lan-side ol{padding-left:24px}.lan-side li{margin:7px 0}.lan-side label{font-weight:700}
 #lanText{width:100%;height:46px;box-sizing:border-box;padding:0 14px;border:0;border-radius:10px;background:#0c0807;box-shadow:inset 0 0 0 1.5px #c99856;color:#ffe9b0;font:600 16px/1 var(--body);outline:none}#lanText:focus{box-shadow:inset 0 0 0 2.5px #ffe08a}
 .lan-main.only .lan-side{align-items:center}.lan-say{position:absolute;left:60px;right:60px;top:572px;text-align:center;font-size:17px;font-weight:700;color:#ffc08a;text-shadow:0 1px 4px #000}
+
+/* v191: the scene is as wide as the screen (--vx: how much wider than 1280). --sl and --sr keep the side panels clear of a camera hole. */
+html{touch-action:pan-x pan-y;overscroll-behavior:none}#atlasVp{touch-action:none}
+.onstage{left:calc(617px*var(--vx,1) - 60px)}.woodpost{left:calc(1077.5px*var(--vx,1) - 69.5px)}
+.atlas-stage{height:auto;min-height:200%;aspect-ratio:16/9}
+#forgefx,#mkprize{left:calc(50% - 640px);right:auto;width:1280px;overflow:visible}
+.garland{padding-left:calc(34px + var(--sl,0px));padding-right:calc(16px + var(--sr,0px))}
+.identity,.notice,.battlelabel,.bhud-aim{margin-left:var(--sl,0px)}
+.quick,.console,#bhudTr{margin-right:var(--sr,0px)!important}
+/* thumbs are bigger than mouse pointers: larger panels on phones, and a wider reach round the smallest buttons */
+.phone .battlelabel{transform:scale(1.35);transform-origin:0 0}.phone #bhudTr{transform:scale(1.15);transform-origin:100% 0}
+.phone-wide .bhud-aim{transform:scale(1.14)!important}
+.phone-wide .console{left:auto!important;width:calc((100% - 296px - var(--sl,0px) - var(--sr,0px))/1.12)!important;transform:scale(1.12);transform-origin:100% 100%}
+.phone .battlelabel :is(.scope,.df-pause),.phone .bhud-aim-btn,.phone .bhud-aim-flip{overflow:visible}
+.phone .battlelabel :is(.scope,.df-pause):after,.phone .bhud-aim-btn:after,.phone .bhud-aim-flip:after{content:"";position:absolute;inset:-13px -7px}.phone .battlelabel :is(.scope,.df-pause){position:relative}
+.phone .bhud-aim-l:after{inset:-22px -4px -22px -24px}.phone .bhud-aim-r:after{inset:-22px -24px -22px -4px}
+.arrow-badge,.streak-badge{margin-left:var(--sl,0px)}.phone-wide :is(.arrow-badge,.streak-badge){left:288px;bottom:112px}.phone-wide .arrow-badge+.streak-badge{bottom:158px}
+.phone .dbg-toggle-btn{margin-right:calc(32px + var(--sr,0px))}

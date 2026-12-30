@@ -46,7 +46,7 @@ function drawArenaFlags(t){
  const im=arenaSheet(8);if(!im?.naturalWidth&&!im?.width)return
  const H=470,c=(im.naturalWidth||im.width)/4,k=H/c,wind=B.wind||0
  for(const x of [150,worldW()-150]){
-  if(Math.abs(x-B.pan)*B.zoom>640+300*B.zoom)continue // out of the picture
+  if(Math.abs(x-B.pan)*B.zoom>VW/2+300*B.zoom)continue // out of the picture
   const y=floorAt(x)+26,top=y-H*.98,sg=x<worldW()/2?1:-1
   ctx.save();ctx.translate(x,top);ctx.scale(sg,1)
   // the pole and the crossbeam stand still: one piece each. Only the cloth is cut into strips.

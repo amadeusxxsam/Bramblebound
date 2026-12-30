@@ -415,7 +415,7 @@ function forgeFx(o){
  const host=document.createElement('div'),K=['metallurgy','alchemy','tailoring','arcane','rack'].includes(o.kind)?o.kind:'metallurgy'
  if(!fgMotion()){const r=o.run();return r}
  forgeFx.busy=true
- const G0=G.getBoundingClientRect(),k=G0.width/1280||1,at=e=>{const b=e.getBoundingClientRect();return [(b.x+b.width/2-G0.x)/k,(b.y+b.height/2-G0.y)/k]}
+ const G0=G.getBoundingClientRect(),k=G0.width/VW||1,at=e=>{const b=e.getBoundingClientRect();return [(b.x+b.width/2-G0.x)/k-(VW-1280)/2,(b.y+b.height/2-G0.y)/k]}
  const src=o.from?o.from.map((h,i)=>({h,p:[900,360]})):[...M.querySelectorAll(o.ing||'.forge .fg-well [data-ing],.forge .bk-page [data-ing]')].slice(0,6).map(e=>({h:e.querySelector('.atlas-ico')?.outerHTML||'',p:at(e)}))
  const scene={metallurgy:'anvil_pedestal',alchemy:'alchemy_hearth',rack:'quiver_rack'}[K],[CX,CY]={metallurgy:[672,264],alchemy:[594,428],rack:[582,398]}[K]||[640,345] // the anvil face, the brew in the pot, the mouth of the quiver
  host.id='forgefx';host.className='fx-'+K;host.style.setProperty('--rim',o.col)

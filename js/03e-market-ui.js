@@ -263,7 +263,7 @@ function mkBuy(n=1){
  else act(1,7)
  if(S.g+S.a+S.d<coins){chime('coin');mkSoldAt=performance.now();if(mkFace!=='man'){mkFace='man';drawBag()}if(pic)mkFly(pic,at)} // the shopkeeper steps back in to take the coin
 }
-const mkAt=e=>{const g=G.getBoundingClientRect(),k=g.width/1280||1,b=e.getBoundingClientRect();return [(b.x+b.width/2-g.x)/k,(b.y+b.height/2-g.y)/k]}
+const mkAt=e=>{const g=G.getBoundingClientRect(),k=g.width/VW||1,b=e.getBoundingClientRect();return [(b.x+b.width/2-g.x)/k,(b.y+b.height/2-g.y)/k]}
 // the ware hops off its shelf and into the Bag tab, a few coins jump the other way
 function mkFly(pic,[x,y]){
  const bag=M.querySelector('[data-tab="bag"]');if(!bag||!fgMotion())return

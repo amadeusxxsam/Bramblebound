@@ -3,7 +3,7 @@
 
 const AIM_BACK=30 // that near to where the drag began counts as "not aiming"
 // The pointer in battlefield units
-function aimSpot(e,el){const r=el.getBoundingClientRect();return [B.pan+((e.clientX-r.left)*1280/r.width-640)/B.zoom,(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom]}
+function aimSpot(e,el){const r=el.getBoundingClientRect();return [B.pan+((e.clientX-r.left)*VW/r.width-VW/2)/B.zoom,(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom]}
 const heroMid=u=>[u.x,u.y-u.size*122*heroGrow(u)]
 function overHero(u,wx,wy){const [cx,cy]=heroMid(u),s=u.size*heroGrow(u),k=Math.max(1,.62/B.zoom);return Math.abs(wx-cx)<=s*92*k&&wy>=cy-s*128*k&&wy<=u.y-2}
 const aimKeep=u=>({angle:u.angle,power:u.power,dir:u.dir})

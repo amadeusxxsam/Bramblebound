@@ -92,8 +92,8 @@ function stChip(key,n,turns,x,y,s,al,c=ctx){
 /* ---------- Name plates ---------- */
 const PLATE_W=124
 const btMouse={x:0,y:0,on:false}
-addEventListener('pointermove',e=>{const el=document.getElementById('arena');if(!el||!B||e.pointerType==='touch'){btMouse.on=false;return}const r=el.getBoundingClientRect();btMouse.x=(e.clientX-r.left)*1280/r.width;btMouse.y=(e.clientY-r.top)*720/r.height;btMouse.on=e.target===el},{passive:true})
-const plateK=()=>clamp(.84/B.zoom,1,1.45),popK=()=>clamp(.9/B.zoom,1,1.55)
+addEventListener('pointermove',e=>{const el=document.getElementById('arena');if(!el||!B||e.pointerType==='touch'){btMouse.on=false;return}const r=el.getBoundingClientRect();btMouse.x=(e.clientX-r.left)*VW/r.width;btMouse.y=(e.clientY-r.top)*720/r.height;btMouse.on=e.target===el},{passive:true})
+const plateK=()=>clamp(.84*camNear()/B.zoom,1,1.45),popK=()=>clamp(.9*camNear()/B.zoom,1,1.55)
 function bar(x,y,w,h,f,ghost,top,low,back='#1a0d17'){
  ctx.beginPath();ctx.roundRect(x-2,y-2,w+4,h+4,(h+4)/2);ctx.fillStyle='#0d0610ee';ctx.fill();ctx.beginPath();ctx.roundRect(x,y,w,h,h/2);ctx.fillStyle=back;ctx.fill()
  if(!(f>0||ghost>0))return
@@ -131,7 +131,7 @@ function drawPlates(u,t){
    if(c.bump>0&&S.fx)light(c.x,yy,30,(ST_INFO[c.key][1]?GOOD_RIM:BAD_RIM)+'88')
    if(c.bad&&!c.out)yyShake(c,t);stChip(c.key,'',c.turns,c.x+(c.dx||0),yy,s,al)
    if(c.n!==''&&!c.out)btDraw(String(c.n),c.x+9,yy+9,CHIP_ST,15,Math.max(.5,pop))
-   if(btMouse.on&&!c.out){const sx=(x+c.x*k-B.pan)*B.zoom+640,sy=(y+yy*k-(B.panY??480))*B.zoom+480,r=18*k*B.zoom;if(Math.abs(btMouse.x-sx)<r&&Math.abs(btMouse.y-sy)<r)tip={c,x:x+c.x*k,y:y+(yy-24)*k,k}}
+   if(btMouse.on&&!c.out){const sx=(x+c.x*k-B.pan)*B.zoom+VW/2,sy=(y+yy*k-(B.panY??480))*B.zoom+480,r=18*k*B.zoom;if(Math.abs(btMouse.x-sx)<r&&Math.abs(btMouse.y-sy)<r)tip={c,x:x+c.x*k,y:y+(yy-24)*k,k}}
   })
   if(rows)cy-=rows*37-4
   if(a===u){
@@ -168,7 +168,7 @@ function stepChips(a,dt){
 }
 function drawTip({c,x,y,k}){
  const [name,good,text]=ST_INFO[c.key],a=wordStyle(good?GOOD_RIM:'#ff8a7a',17),line=c.key==='poison'||c.key==='burn'?`Loses ${c.n} health every turn`:text,b=['#fff8ec','#fff0d8','#1c0b14','',14],w=Math.max(btSprite(name,a).tw,btSprite(line,b).tw)+32
- ctx.save();ctx.translate(clamp(x,B.pan-600/B.zoom+w*k/2,B.pan+600/B.zoom-w*k/2),y);ctx.scale(k,k);ctx.beginPath();ctx.roundRect(-w/2,-52,w,50,13);ctx.fillStyle='#180c1cf5';ctx.fill();ctx.strokeStyle=good?GOOD_RIM:BAD_RIM;ctx.lineWidth=2;ctx.stroke();btDraw(name,0,-37,a);btDraw(line,0,-17,b);ctx.restore()
+ ctx.save();ctx.translate(clamp(x,B.pan-(VW/2-40)/B.zoom+w*k/2,B.pan+(VW/2-40)/B.zoom-w*k/2),y);ctx.scale(k,k);ctx.beginPath();ctx.roundRect(-w/2,-52,w,50,13);ctx.fillStyle='#180c1cf5';ctx.fill();ctx.strokeStyle=good?GOOD_RIM:BAD_RIM;ctx.lineWidth=2;ctx.stroke();btDraw(name,0,-37,a);btDraw(line,0,-17,b);ctx.restore()
 }
 const MINION_HUE={kamikaze:['#ffc88a','#ff7a1c'],turret:['#ffe9a4','#eda41e'],sprite:['#c0ffd8','#36cf84'],husk:['#ecc8ff','#a04cf0'],hollow:['#c4f0ff','#2ca4ec']}
 function minionPlate(m,dt,k){
@@ -243,7 +243,7 @@ function drawPops(t){
  for(const p of B.pops)if(!p.word&&!p.crumb&&p.Y!=null&&!(p.v._top&&p.v.hp>0)&&!isMinion(p.v))free.set(p.v,Math.min(free.get(p.v)??1e9,p.Y-(p.kind==='crit'?62:30)*k))
  for(const p of B.pops)if(p.word){
   const [x,yh]=popHead(p.v),lift=Math.max(0,yh-(free.get(p.v)??1e9));p.lift=p.lift==null?lift:Math.max(p.lift,lift);const y0=yh-p.lift,s=btSprite(p.s,p.st),ic=p.icon||p.item?26:0,w=(s.tw+(ic?ic+5:0))*k,pop=p.t<.2?.55+.45*turnBack(p.t/.2):1+p.beat*.16,out=clamp((p.life-p.t)/.25,0,1)
-  const y=Math.max(y0-(16+(p.at||0)*30)*k-(1-out)*12,(96-480)/B.zoom+(B.panY??480)+(p.at||0)*0),cx=clamp(x,B.pan-625/B.zoom+w/2,B.pan+625/B.zoom-w/2)
+  const y=Math.max(y0-(16+(p.at||0)*30)*k-(1-out)*12,(96-480)/B.zoom+(B.panY??480)+(p.at||0)*0),cx=clamp(x,B.pan-(VW/2-15)/B.zoom+w/2,B.pan+(VW/2-15)/B.zoom-w/2)
   ctx.save();ctx.globalAlpha=out*Math.min(1,p.t*9);ctx.translate(cx,y);ctx.scale(k*pop,k*pop)
   if(ic){const ix=-s.tw/2-2;if(p.item)itemIcon(p.item,ix,0,30);else if(ST[p.icon]!=null)stIcon(ST[p.icon],ix,0,28);else itemIcon(p.icon,ix,0,28);btDraw(p.s,ic/2+3,0,p.st)}else btDraw(p.s,0,0,p.st)
   ctx.restore()

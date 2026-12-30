@@ -850,7 +850,7 @@ function drawModularHero(c,x,y,size,t,opt,rig){
  for(const px of [x-370*k,x+370*k])for(const py of [oy-480*k,oy+90*k]){const X=m.a*px+m.c*py+m.e,Y=m.b*px+m.d*py+m.f;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y);}
  x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(c.canvas.width,Math.ceil(x1));y1=Math.min(c.canvas.height,Math.ceil(y1));
  const w=x1-x0,h=y1-y0;if(w<1||h<1)return;
- const ss=Math.min(Math.max(1,Math.min(2,3/u)),Math.max(1,1800/Math.max(w,h))),gs=Math.min(.5,.6/u);
+ const ss=Math.min(Math.max(1,Math.min(PHONE&&side?1.15:2,3/u)),Math.max(1,1800/Math.max(w,h))),gs=Math.min(.5,.6/u);
  const H=_heroLayer('body',Math.ceil(w*ss)+2,Math.ceil(h*ss)+2),G=_heroLayer('glow',Math.ceil(w*gs)+2,Math.ceil(h*gs)+2);
  H.q.setTransform(ss,0,0,ss,-x0*ss,-y0*ss);H.q.transform(m.a,m.b,m.c,m.d,m.e,m.f);
  const A=_aura={q:G.q,k:gs/ss,u:u*gs,on:false,used:false};

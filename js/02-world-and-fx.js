@@ -716,9 +716,9 @@ function landscape(t){
   const _W=(B&&B.W)||1920;let px=clamp(((B.pan??_W*0.5)-_W*0.5)*0.075,-110,110)
   let py=clamp(((B.panY??480)-480)*0.05,-28,28)
   let sc=mood.zoom||1.0
-  let dw=1436*sc,dh=808*sc
-  let dx=(1280-dw)*0.5-px,dy=(720-dh)*0.5-py
-  if(mood.flip){ctx.translate(1280,0);ctx.scale(-1,1);dx=(1280-dw)*0.5+px}
+  sc*=(VW+156)/1436;let dw=1436*sc,dh=808*sc;px=clamp(px,(VW-dw)/2,(dw-VW)/2)
+  let dx=(VW-dw)*0.5-px,dy=(720-dh)*0.5-py
+  if(mood.flip){ctx.translate(VW,0);ctx.scale(-1,1);dx=(VW-dw)*0.5+px}
   ctx.drawImage(bakedBack(bg,mood.bgTint||'rgba(10,12,26,0.15)',!!(B&&B.isNight&&hasNightArt)),dx,dy,dw,dh)
   if(mood.flip){ctx.setTransform(1,0,0,1,0,0)}
   // Full Night Sky: real night artwork support, parallax-synced bg object lights, soft haze clouds & shooting stars
@@ -728,14 +728,14 @@ function landscape(t){
     const nSkyBot=['rgba(12,22,46,0.42)','rgba(8,28,36,0.42)','rgba(28,18,38,0.40)','rgba(16,18,46,0.44)','rgba(14,28,52,0.36)','rgba(10,28,44,0.40)','rgba(34,14,22,0.44)','rgba(18,12,44,0.44)'][bIdx]||'rgba(12,22,46,0.42)'
     let ng=ctx.createLinearGradient(0,0,0,720)
     ng.addColorStop(0,nSkyTop);ng.addColorStop(0.58,nSkyBot);ng.addColorStop(1,'rgba(6,10,24,0.56)')
-    ctx.fillStyle=ng;ctx.fillRect(0,0,1280,720)
+    ctx.fillStyle=ng;ctx.fillRect(0,0,VW,720)
    } // (painted night art is darkened a little in bakedBack)
    ctx.save()
    // Twinkling starlight overlay (delicate & crisp over painted night skies)
    const starTint=bm.accent||'#d8eeff'
    let sCnt=hasNightArt?52:88
    for(let st=0;st<sCnt;st++){
-    let sx=((st*197+bIdx*83)%1260)+10
+    let sx=((st*197+bIdx*83)%(VW-20))+10
     let sy=((st*113+bIdx*41)%275)+10
     let tw=0.22+0.78*Math.abs(sin(t*(1.5+(st%5)*0.45)+st*2.3))
     let sr=(st%7===0)?1.85:(st%3===0?1.2:0.75)
@@ -761,10 +761,10 @@ function landscape(t){
    const bgLights=B.arenaBg?ARENA_LIGHTS:BIOME_NIGHT_BG_LIGHTS[bIdx]||[]
    if(S.fx&&bgLights.length){
     ctx.globalCompositeOperation='lighter'
-    let drawDx=(1280-dw)*0.5-px
+    let drawDx=(VW-dw)*0.5-px
     for(let k=0;k<bgLights.length;k++){
      let bl=bgLights[k]
-     let bx=mood.flip?(1280-(drawDx+bl.nx*dw)):(drawDx+bl.nx*dw)
+     let bx=mood.flip?(VW-(drawDx+bl.nx*dw)):(drawDx+bl.nx*dw)
      let by=dy+bl.ny*dh
      let pulse=bl.flk?(0.84+0.12*sin(t*5.4+k*2.7)+0.06*sin(t*13.2+k)):(0.90+0.10*sin(t*2.1+k*1.9))
      let r=bl.rad*pulse
@@ -789,7 +789,7 @@ function landscape(t){
     for(let cl=0;cl<4;cl++){
      let appear=Math.max(0,sin(t*0.16+cl*1.75)) // Appears & fades smoothly occasionally!
      if(appear<0.04)continue
-     let cx=((cl*370+t*(9+cl*2.2))%1660)-190
+     let cx=((cl*370+t*(9+cl*2.2))%(VW+380))-190
      let cy=72+cl*44+sin(t*0.35+cl)*10
      let rx=195+cl*32,ry=46+cl*9
      ctx.save()
@@ -850,9 +850,11 @@ function landscape(t){
   ctx.restore()
  }
  const W=(B&&B.W)||1920,wScale=W/1920
+ // only what the camera sees is drawn: from vl to vr
+ const half=VW/2/(B.zoom||1)+30,vl=(B.pan??W/2)-half,vr=(B.pan??W/2)+half,seen=(x,r)=>x+r>vl&&x-r<vr
  let wash=ctx.createLinearGradient(0,75,0,550)
  wash.addColorStop(0,'#0e112416');wash.addColorStop(.38,'#27254706');wash.addColorStop(.85,'#17153444')
- ctx.fillStyle=wash;ctx.fillRect(0,-210,W,1750)
+ const wl=Math.max(0,vl),wr=Math.min(W,vr);ctx.fillStyle=wash;ctx.fillRect(wl,-210,wr-wl,1750)
  for(let a of alive()){
   light(a.x,a.y-70,148,'#160e3088')
  }
@@ -861,12 +863,10 @@ function landscape(t){
   let mistCnt=Math.round(10*wScale),mistSpan=W+60
   for(let m=0;m<mistCnt;m++){
    let mx=((m*205+t*(10+(m%3)*4+(B.wind||0)*0.25))%mistSpan+mistSpan)%mistSpan-30
+   if(!seen(mx,170))continue
    let my=floorAt(clamp(mx,10,W-10))-10-sin(t*0.8+m)*12
    let mw=95+(m%3)*36,mh=24+(m%2)*10
-   let mg=ctx.createRadialGradient(mx,my,4,mx,my,mw)
-   mg.addColorStop(0,atm.mist);mg.addColorStop(1,'rgba(0,0,0,0)')
-   ctx.fillStyle=mg
-   ctx.beginPath();ctx.ellipse(mx,my,mw,mh,0,0,Math.PI*2);ctx.fill()
+   light(mx,my,mw,atm.mist,mh*1.5)
   }
   // Rising ground spores & flaring firefly/ember/starlight dots
   ctx.save()
@@ -875,7 +875,7 @@ function landscape(t){
   for(let j=0;j<sporeCnt;j++){
    let ph=(t*(0.18+(j%5)*0.045)+j*0.137)%1
    let gx=(j*79+stage*29)%(W-40)+20
-   let x=gx+sin(ph*6+j)*22+(B.wind||0)*ph*0.4
+   let x=gx+sin(ph*6+j)*22+(B.wind||0)*ph*0.4;if(!seen(x,12))continue
    let y=floorAt(clamp(gx,10,W-10))-6-ph*(140+(j%4)*48)
    let al=sin(ph*Math.PI)*(0.45+0.45*cos(t*4+j*1.7))
    let col=j%2===0?atm.flare:atm.spore
@@ -886,7 +886,7 @@ function landscape(t){
   // Drifting ambient biome particles across mid-air
   let pCnt=Math.round(38*wScale)
   for(let j=0;j<pCnt;j++){
-   let x=(j*193+t*(B.wind*.41+14)+sin(t+j)*10)%W;if(x<0)x+=W
+   let x=(j*193+t*(B.wind*.41+14)+sin(t+j)*10)%W;if(x<0)x+=W;if(!seen(x,12))continue
    let y=(j*139+(bm.dir||1)*t*(13+j%8*3))%580;if(y<0)y+=580
    ctx.globalAlpha=.44+.34*cos(j+t*2.4)
    let col=bm.pCol[j%bm.pCol.length]
@@ -944,6 +944,7 @@ function landscape(t){
  if(B.run||duelOn())drawArenaFlags(t)
  for(let pl of B.propLayout){
   if(pl.uprooted)continue
+  if(!seen(pl.x,pl.w+90))continue
   let {x,w,slot,j}=pl,bIdx=clamp(B.biomeIdx??world??0,0,7)
   if(slot>=100){bIdx=pl.b;slot-=100} // props of the arena itself
   let drop=Math.abs(floorAt(x)-B.initial[clamp(Math.floor(x),0,W-1)])
@@ -1024,7 +1025,7 @@ function drawBattleMinimap(){
  mctx.fillStyle=tFill;mctx.fill()
  // Crisp camera viewport rectangle (subtle translucent pane + clean white frame)
  const zm=Math.max(0.35,B.zoom||1)
- const halfVis=(640/zm)/ww*W
+ const halfVis=(VW/2/zm)/ww*W
  const cx=clamp((B.pan??ww*0.5)/ww,0,1)*W
  const vx0=clamp(cx-halfVis,1.5,W-6),vx1=clamp(cx+halfVis,vx0+6,W-1.5)
  mctx.fillStyle='rgba(255,255,255,0.08)'
@@ -1504,24 +1505,24 @@ const houses=imageOf('images/houses.webp'),tiles=[[302,235,203,178,'Forge & Craf
 let litHouse=-1,hoverAt=0
 function town(){
  litHouse=-1
- return tiles.map(([x,y,w,h,title,fn],i)=>`<button class="roof plain" style="left:${x}px;top:${y+20}px;width:${w}px;height:${h+12}px" onpointerenter="litHouse=${i}" onpointerleave="litHouse=-1" onclick="${fn}"><span id="build${i===0?'forge':i===1?'shop':i}">${i<2?building6(i?'shop':'forge'):title}</span></button>`).join('')
+ return tiles.map(([x,y,w,h,title,fn],i)=>`<button class="roof plain" style="left:calc(${x}px*var(--vx,1));top:${y+20}px;width:${w}px;height:${h+12}px" onpointerenter="litHouse=${i}" onpointerleave="litHouse=-1" onclick="${fn}"><span id="build${i===0?'forge':i===1?'shop':i}">${i<2?building6(i?'shop':'forge'):title}</span></button>`).join('')
 }
 function townPaint(t){
- let night=G.className==='night'
+ const K=VW/1280;let night=G.className==='night'
  if(S.fx){
  for(let j=0;j<85;j++){
  let [x,y,l]=[[975,264,75],[901,83,72],[1004,522,69],[929,337,98],[974,570,52]][j%5],f=(t*1.08+j*.618)%1
- ctx.globalAlpha=.48*sin(f*3.14);oval(x+(j%5===1?-39:6)*f+sin(j*51)*24,y+f*l,1.1,5+2*sin(j),'#c6ffff')
+ ctx.globalAlpha=.48*sin(f*3.14);oval(x*K+(j%5===1?-39:6)*f+sin(j*51)*24,y+f*l,1.1,5+2*sin(j),'#c6ffff')
  }
  for(let j=0;j<12;j++){
  let f=(j*.67+t*.38)%1
- ctx.globalAlpha=.8*sin(f*3.14);oval(180+cos(j*4)*79,579+sin(j*3)*43,12*f,1,'#c8ffff')
+ ctx.globalAlpha=.8*sin(f*3.14);oval((180+cos(j*4)*79)*K,579+sin(j*3)*43,12*f,1,'#c8ffff')
  }ctx.globalAlpha=1
  }
  for(let [i,[x,y,w,h]] of tiles.entries()){
  if(!houses?.naturalWidth)continue
  let a=t*(1.1+i*.17)+i,hover=i===litHouse
- ctx.save();ctx.translate(x,y);oval(0,-9,w*.48,17,'#22204673')
+ ctx.save();ctx.translate(x*K,y);oval(0,-9,w*.48,17,'#22204673')
  let swell=hover?1.04:1
  ctx.scale(swell,swell+(S.fx?.009*sin(a):0));ctx.rotate(S.fx?.007*cos(a):0)
  if(i<2&&atlas6?.naturalWidth)house6(i,w,h,t);else ctx.drawImage(houses,i%3*512,Math.floor(i/3)*512,512,512,-w/2,-h,w,h)
@@ -1532,13 +1533,13 @@ function townPaint(t){
  if(i===3&&S.fx)for(let k=0;k<12;k++){let u=(t*.43+k/12)%1;ctx.globalAlpha=sin(3.14*u);fxDot(sin(u*11)*23,-69-u*68,2.2,2.2,'#ffd0ff')}
  ctx.restore()
  }
- if(houses?.naturalWidth)ctx.drawImage(houses,1024,512,512,512,888,236,379,308)
- for(let [x,y] of [[740,292],[386,243],[511,98],[377,342],[1014,454],[531,574],[581,319],[654,320]])light(x,y,(night?51:30)+cos(t*4+x)*4,night?'#ff9e37bb':'#ffcd5655')
+ if(houses?.naturalWidth)ctx.drawImage(houses,1024,512,512,512,1077.5*K-189.5,236,379,308)
+ for(let [x,y] of [[740,292],[386,243],[511,98],[377,342],[1014,454],[531,574],[581,319],[654,320]])light(x*K,y,(night?51:30)+cos(t*4+x)*4,night?'#ff9e37bb':'#ffcd5655')
  let a=(1+sin(.41*t))*.5
- ant(ctx,358+155*a,466-132*a,.145,t+1,{tone:2,dir:cos(.41*t)>0?1:-1,gear:[0,0,0,0,2,0,3],move:.65,show:false})
- ant(ctx,855+104*cos(.48*t),265-56*cos(.48*t),.143,t+2,{tone:4,gear:[0,0,1,0,2],dir:sin(.48*t)>0?-1:1,move:.74,show:false})
- ant(ctx,617,331,.298,t,appearance())
- if(S.fx)for(let j=0;j<110;j++){let v=j%5,x=(j*343+t*(8+v*3)+sin(t*.89+j)*22)%1280,y=(j*433+t*(17+v*9))%730;v>3?fxFlake(x,y,4,'#ffffffc8',j+t*.5):fxDot(x,y,.9+v*.5,.9+v*.5,'#ffffffae')}
+ ant(ctx,(358+155*a)*K,466-132*a,.145,t+1,{tone:2,dir:cos(.41*t)>0?1:-1,gear:[0,0,0,0,2,0,3],move:.65,show:false})
+ ant(ctx,(855+104*cos(.48*t))*K,265-56*cos(.48*t),.143,t+2,{tone:4,gear:[0,0,1,0,2],dir:sin(.48*t)>0?-1:1,move:.74,show:false})
+ ant(ctx,617*K,331,.298,t,appearance())
+ if(S.fx)for(let j=0;j<110;j++){let v=j%5,x=(j*343+t*(8+v*3)+sin(t*.89+j)*22)%VW,y=(j*433+t*(17+v*9))%730;v>3?fxFlake(x,y,4,'#ffffffc8',j+t*.5):fxDot(x,y,.9+v*.5,.9+v*.5,'#ffffffae')}
 }
 const MONEY_ATLAS_IDS=['ui_gold_coin','ui_gems','ui_ore','ui_arena_token']
 const money=(i,n=32)=>{const aid=MONEY_ATLAS_IDS[i];return (aid&&typeof hasAtlasIcon==='function'&&hasAtlasIcon(aid))?atlasIcon(aid,n,'money-atlas'):ink7(i,n)}
@@ -1685,7 +1686,7 @@ function atlasFocus(cxPct,cyPct,z=1.85,smooth=true){
  if(st)st.classList.toggle('smooth',smooth)
  ATLAS.zoom=clamp(z,1.0,2.8)
  let vw=vp.clientWidth||1280,vh=vp.clientHeight||720
- let mw=vw*ATLAS.zoom,mh=vh*ATLAS.zoom
+ let mw=vw*ATLAS.zoom,mh=Math.max(vh,vw*.5625)*ATLAS.zoom
  ATLAS.tx=clamp(vw*0.5-(cxPct/100)*mw,Math.min(0,vw-mw),0)
  ATLAS.ty=clamp(vh*0.5-(cyPct/100)*mh,Math.min(0,vh-mh),0)
  atlasApply()
@@ -1695,7 +1696,7 @@ function atlasApply(){
  let st=document.getElementById('atlasStage'),vp=document.getElementById('atlasVp')
  if(!st||!vp)return
  let vw=vp.clientWidth||1280,vh=vp.clientHeight||720
- let mw=vw*ATLAS.zoom,mh=vh*ATLAS.zoom
+ let mw=vw*ATLAS.zoom,mh=Math.max(vh,vw*.5625)*ATLAS.zoom
  ATLAS.tx=clamp(ATLAS.tx,Math.min(0,vw-mw),0)
  ATLAS.ty=clamp(ATLAS.ty,Math.min(0,vh-mh),0)
  let sc=(ATLAS.zoom*0.5).toFixed(4)
@@ -1976,23 +1977,33 @@ function globe(w=clamp(Math.floor(S.clears/13),0,7)){
    let py=(e.clientY-r.top)*(vp.clientHeight/r.height)
    atlasZoomStep(e.deltaY<0?0.28:-0.28,px,py)
   }
-  vp.onmousedown=e=>{
-   if(e.button!==0)return
-   ATLAS.drag=true;ATLAS.moved=false
+  const hold=new Map(),at=e=>{const r=vp.getBoundingClientRect(),k=vp.clientWidth/r.width;return [(e.clientX-r.left)*k,(e.clientY-r.top)*k]}
+  const mid=()=>{const p=[...hold.values()];return p.length<2?[...p[0],0]:[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2,Math.max(20,Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]))]}
+  let was=null
+  vp.onpointerdown=e=>{
+   if(e.button>0)return
+   if(e.isPrimary){hold.clear();ATLAS.moved=false}
+   if(hold.size>1)return
+   hold.set(e.pointerId,at(e));was=mid();ATLAS.drag=true
    if(st)st.classList.remove('smooth')
-   ATLAS.dx=e.clientX-ATLAS.tx;ATLAS.dy=e.clientY-ATLAS.ty
    vp.classList.add('grabbing')
   }
-  window.onmousemove=e=>{
-   if(!ATLAS.drag)return
-   let nx=e.clientX-ATLAS.dx,ny=e.clientY-ATLAS.dy
-   if(Math.abs(nx-ATLAS.tx)>3||Math.abs(ny-ATLAS.ty)>3)ATLAS.moved=true
-   ATLAS.tx=nx;ATLAS.ty=ny;atlasApply()
+  vp.onpointermove=e=>{
+   if(!hold.has(e.pointerId))return
+   const p=at(e),o=hold.get(e.pointerId)
+   if(!ATLAS.moved&&hold.size<2&&Math.hypot(p[0]-o[0],p[1]-o[1])<(e.pointerType==='mouse'?4:12))return // a tap that trembles is still a tap
+   if(!ATLAS.moved){ATLAS.moved=true;try{vp.setPointerCapture(e.pointerId)}catch{}}
+   hold.set(e.pointerId,p);const m=mid();ATLAS.tx+=m[0]-was[0];ATLAS.ty+=m[1]-was[1]
+   if(m[2]&&was[2])atlasZoomStep(ATLAS.zoom*(m[2]/was[2]-1),m[0],m[1]);else atlasApply()
+   was=m
   }
-  window.onmouseup=()=>{
-   if(ATLAS.drag&&!ATLAS.moved)atlasCloseCard()
+  vp.onpointerup=vp.onpointercancel=e=>{
+   if(!hold.delete(e.pointerId))return
+   if(hold.size){was=mid();return}
+   if(!ATLAS.moved&&e.type==='pointerup')atlasCloseCard()
    ATLAS.drag=false;vp.classList.remove('grabbing')
   }
+  vp.addEventListener('click',e=>{if(ATLAS.moved){e.stopPropagation();e.preventDefault()}},true) // letting go after a drag chooses nothing
   let curInfo=atlasNodeInfo(curS)
   atlasFocus(curInfo.x,curInfo.y,1.65,false)
   atlasSelectNode(curS)
@@ -2020,7 +2031,7 @@ function _springStep(cur,vel,tgt,omega,dt){
  return [nCur,nVel]
 }
 function tracking(dt){
- const W=(B&&B.W)||1920,midX=W*0.5,minZ=clamp(1280/W,0.44,2/3)
+ const W=(B&&B.W)||1920,midX=W*0.5,minZ=camFit(W);let fitAll=false
  if(B&&B.ultIntro&&!B.ultIntro.camCut){B.panVel=0;B.panYVel=0;B.zoomVel=0;B.aimAt=null;return}
  let u=actor(),shot=B.shots.find(p=>p.age>=0)
  if(shot)B.watch=shot.x
@@ -2032,7 +2043,7 @@ function tracking(dt){
  let aimLead=B.lead
  let shotLead=shot?clamp((shot.vx||0)*(isFastShot?0.10:isHailShot?0.14:0.075),-190,190):0
  let target=shot?(shot.x+shotLead):B.state==='wait'?B.watch:(u?(u.x+aimLead):midX)
- const peek=B.state==='ready'&&B.peek&&B.peek.el.isConnected?B.peek:null;if(peek)target=peek.x
+ const peek=B.peek&&(B.peek.pinch||B.state==='ready'&&B.peek.el.isConnected)?B.peek:null;if(peek)target=peek.x
  let focusX=clamp((B.cam&&B.cam.x!=null)?B.cam.x:(target||midX),90,W-90)
  let localGroundY=floorAt(focusX)
  if(B.h){
@@ -2047,7 +2058,7 @@ function tracking(dt){
  let baseY=480+depthDrop
  let targetY=shot?clamp(baseY-Math.max(0,260-shot.y)*.26,372,baseY+45):baseY
  let altZoom=shot?clamp(.85-Math.max(0,220-shot.y)*.00045,.72,.86):.80
- let readyZoom=lens?0.96:(B.drag||B.charge)?Math.max(minZ,0.68):Math.max(minZ,W>2200?0.74:2/3)
+ const plainZ=clamp(1280/W,.44,2/3);let readyZoom=lens?0.96:(B.drag||B.charge)?Math.max(plainZ,0.68):Math.max(plainZ,W>2200?0.74:2/3)
  let z=shot?altZoom:B.state==='wait'?.82:readyZoom
  let spd=shot?(isFastShot?12.5:isHailShot?5.2:7.2):5.4,tDim=0
  if(peek)spd=8.5
@@ -2059,11 +2070,12 @@ function tracking(dt){
   z=clamp(.68+(1-rise)*.22,.68,.90)
  }
  if(B.state==='ready'&&keys.q){target=closest(u)?.x??target;z=0.96}
+ z*=camNear()
  const _armSk=typeof skillById==='function'?skillById(B.chosen):null
  const _ultArmed=B.state==='ready'&&(B.chosen===-2||(_armSk?.kind==='ultimate'&&_armSk.target!=='self'))
- if(B.state==='magic'||(B.state==='ready'&&move7(B.chosen)>=0)||_ultArmed){target=midX;z=minZ;if(_ultArmed){targetY=clamp(baseY,430,520);spd=Math.max(spd,4.6)}}
+ if(B.state==='magic'||(B.state==='ready'&&move7(B.chosen)>=0)||_ultArmed){target=midX;z=minZ;fitAll=true;if(_ultArmed){targetY=clamp(baseY,430,520);spd=Math.max(spd,4.6)}}
  const _b3c=(typeof b3Camera==='function'&&b3Camera())||(typeof b2Camera==='function'&&b2Camera())||null
- if(_b3c){target=_b3c.x;z=_b3c.zoom;spd=Math.max(spd,_b3c.fast?10:8)}
+ if(_b3c){target=_b3c.x;z=_b3c.zoom*camFrame();spd=Math.max(spd,_b3c.fast?10:8)}
  if(B.cam&&B.cam.life>0){
   B.cam.life-=dt
   if(typeof B.cam.followFn==='function'){
@@ -2072,9 +2084,9 @@ function tracking(dt){
   }
   if(B.cam.x!=null)target=B.cam.x
   if(B.cam.y!=null)targetY=clamp(B.cam.y,380,Math.max(500,localGroundY-36))
-  if(B.cam.zoom!=null)z=B.cam.zoom
+  if(B.cam.zoom!=null)z=B.cam.zoom*camFrame()
   if(B.cam.span&&B.cam.span>320){
-   let spanZ=clamp(1280/(B.cam.span+380),minZ,0.86)
+   let spanZ=clamp(VW/(B.cam.span+380),minZ,Math.max(minZ,0.86*camFrame()))
    z=Math.min(z,spanZ)
   }
   if(B.cam.dim!=null)tDim=B.cam.dim
@@ -2108,7 +2120,7 @@ function tracking(dt){
    }
   }
   if(hasWide&&wMax>wMin+320){
-   let wideZ=clamp(1280/((wMax-wMin)+380),minZ,0.84)
+   let wideZ=clamp(VW/((wMax-wMin)+380),minZ,Math.max(minZ,0.84*camFrame()))
    z=Math.min(z,wideZ)
    target=(wMin+wMax)*0.5
    spd=Math.max(spd,5.2)
@@ -2116,7 +2128,8 @@ function tracking(dt){
  }
  B.camPunch=(B.camPunch||0)*Math.exp(-dt*7.5)
  B.camTiltKick=(B.camTiltKick||0)*Math.exp(-dt*8.5)
- z=clamp(z+(B.camPunch||0),minZ,1.22)
+ camLow=clamp(minZ/z,.6,1);if(!fitAll)z*=camUser;if(B.peek?.pinch){target=B.peek.x;spd=16}
+ const maxZ=1.22*camNear()*Math.max(1,camUser);z=clamp(z+(B.camPunch||0),minZ,maxZ)
  tTilt+=(B.camTiltKick||0)
  if(B.introCam&&B.introCam>0){
   B.introCam=Math.max(0,B.introCam-dt)
@@ -2127,10 +2140,10 @@ function tracking(dt){
   spd=Math.min(spd,3.8)
  }
  const cdt=clamp(dt,0.001,0.05)
- let zOmega=z<(B.zoom||minZ)?Math.min(spd*1.25,8.2):Math.min(spd*0.85,6.5)
+ let zOmega=B.peek?.pinch?20:z<(B.zoom||minZ)?Math.min(spd*1.25,8.2):Math.min(spd*0.85,6.5)
  let [nZoom,nZVel]=_springStep(B.zoom||minZ,B.zoomVel||0,z,zOmega,cdt)
- B.zoom=clamp(nZoom,minZ,1.24);B.zoomVel=nZVel
- let margin=640/B.zoom
+ B.zoom=clamp(nZoom,minZ,maxZ+.02);B.zoomVel=nZVel
+ let margin=VW/2/B.zoom
  // The goal itself moves softly, so the camera eases into every move instead of starting with a jerk
  const goal=clamp(target||midX,margin,W-margin);B.aimAt=B.aimAt==null?goal:B.aimAt+(goal-B.aimAt)*(1-Math.exp(-cdt*Math.max(11,spd*2)))
  let clampedTarget=clamp(B.aimAt,margin,W-margin)
@@ -2659,14 +2672,15 @@ function drawNightLighting(t){
  }
 
  // Reusable half-res SCREEN-SPACE lightmap (640x360 mapped edge-to-edge over 1280x720 viewport — ZERO bottom/top cutoff!)
- if(!_nightCvs||_nightCvs.width!==640){
+ const nW=VW/2
+ if(!_nightCvs||_nightCvs.width!==nW){
   _nightCvs=document.createElement('canvas')
-  _nightCvs.width=640;_nightCvs.height=360
+  _nightCvs.width=nW;_nightCvs.height=360
   _nightCtx=_nightCvs.getContext('2d')
  }
  const nc=_nightCtx
  const _nW=(B&&B.W)||1920,panX=B.pan??_nW*0.5,panY=B.panY??480,zm=B.zoom||2/3
- const toSX=wx=>640+(wx-panX)*zm
+ const toSX=wx=>nW+(wx-panX)*zm
  const toSY=wy=>480+(wy-panY)*zm
 
  // Soft sky-preserving vertical exposure mask: gentle on upper night sky (stars/moon/aurora stay visible!),
@@ -2692,11 +2706,11 @@ function drawNightLighting(t){
  // Pass 1: Build smooth darkness mask in screen space with soft sky mask + velvety cubic-falloff light carve-outs
  nc.save()
  nc.globalCompositeOperation='source-over'
- nc.clearRect(0,0,640,360)
+ nc.clearRect(0,0,nW,360)
  let ag=nc.createLinearGradient(0,0,0,360)
  ag.addColorStop(0,ambTop);ag.addColorStop(0.30,ambHoriz);ag.addColorStop(0.58,ambMid);ag.addColorStop(1,ambBot)
  nc.fillStyle=ag
- nc.fillRect(0,0,640,360)
+ nc.fillRect(0,0,nW,360)
 
  nc.globalCompositeOperation='destination-out'
  // Carve soft light windows for already-lit painted background objects (lanterns, mushrooms, runes, lava falls, crystals)
@@ -2721,7 +2735,7 @@ function drawNightLighting(t){
  for(let lt of lights){
   let sx=toSX(lt.x)*0.5,sy=toSY(lt.y)*0.5
   let lr=Math.max(20,lt.rad*zm*(lt.hero?0.68:0.62))
-  if(sx+lr<0||sx-lr>640||sy+lr<0||sy-lr>360)continue
+  if(sx+lr<0||sx-lr>nW||sy+lr<0||sy-lr>360)continue
   let pw=clamp(lt.power??0.68,0.08,0.92)
   nc.globalAlpha=pw;nc.drawImage(softInk('night',[[0,'#000'],[.16,'rgba(0,0,0,.74)'],[.36,'rgba(0,0,0,.42)'],[.58,'rgba(0,0,0,.17)'],[.8,'rgba(0,0,0,.04)'],[1,'rgba(0,0,0,0)']]),sx-lr,sy-lr,lr*2,lr*2)
  }
@@ -2731,7 +2745,7 @@ function drawNightLighting(t){
  ctx.save()
  ctx.setTransform(1,0,0,1,0,0)
  ctx.globalCompositeOperation='source-over'
- ctx.drawImage(_nightCvs,0,0,640,360,0,0,1280,720)
+ ctx.drawImage(_nightCvs,0,0,nW,360,0,0,VW,720)
 
  // Pass 2: Gentle volumetric colored bounce-light bloom + radiant lunar/current sheen above darkness
  if(S.fx){
@@ -2748,7 +2762,7 @@ function drawNightLighting(t){
   for(let lt of lights){
    let sx=toSX(lt.x),sy=toSY(lt.y)
    let r=Math.max(22,lt.rad*zm*(lt.hero?0.78:0.68))
-   if(sx+r<0||sx-r>1280||sy+r<0||sy-r>720)continue
+   if(sx+r<0||sx-r>VW||sy+r<0||sy-r>720)continue
    let pw=lt.hero?clamp((lt.power??0.72)*0.26,0.08,0.24):clamp((lt.power??0.58)*0.16,0.04,0.16)
    ctx.globalAlpha=pw
    light(sx,sy,r,lt.col||'#ffe4a4')
@@ -2765,11 +2779,12 @@ function weather(t){
  let bIdx=clamp(B.biomeIdx??world??0,0,7)
  let wLvl=B.weather||0
  let wind=B.wind||0
+ const many=PHONE?.6:1 // a small screen is just as full with fewer drops
 
  // Subtle biome-tinted wind ribbons whenever wind is active
  if(wind){
   const windCols=['#dcffe8','#98ffc2','#ffe3a4','#b6e4ff','#e8f8ff','#b4fff8','#ffb27c','#dfc4ff']
-  ctx.save()
+  ctx.save();ctx.scale(VW/1280,1)
   ctx.strokeStyle=windCols[bIdx]||'#dfffff'
   ctx.lineWidth=1.45
   for(let j=0;j<12;j++){
@@ -2781,11 +2796,11 @@ function weather(t){
  }
 
  // Biome-specific weather scaling with B.weather (0=calm/ambient, 1=light, 2=heavy, 3=extreme storm)
- ctx.save()
+ ctx.save();ctx.scale(VW/1280,1) // counted out for 1280, spread over the whole width
  if(bIdx===0){
   // Bramblewood: forest drizzle -> heavy rain -> twilight thunderstorm
   if(wLvl>=1){
-   let cnt=wLvl===1?42:wLvl===2?115:185
+   let cnt=Math.round((wLvl===1?42:wLvl===2?115:185)*many)
    if(wLvl>=2)rect(0,0,1280,720,wLvl===3?'rgba(16,28,26,0.24)':'rgba(18,32,28,0.14)')
    ctx.strokeStyle=wLvl===3?'rgba(204,244,228,0.58)':'rgba(208,242,224,0.42)'
    ctx.lineWidth=wLvl===3?1.5:1.15;ctx.beginPath()
@@ -2801,7 +2816,7 @@ function weather(t){
  }else if(bIdx===1){
   // Sporefen Marshes: toxic acid rain (emerald & violet) + swampy miasma veil
   if(wLvl>=1){
-   let cnt=wLvl===1?48:wLvl===2?120:190
+   let cnt=Math.round((wLvl===1?48:wLvl===2?120:190)*many)
    rect(0,0,1280,720,wLvl>=2?'rgba(18,34,26,0.24)':'rgba(18,34,26,0.10)')
    let sx=wind*0.2+6
    for(let pass=0;pass<2;pass++){
@@ -2818,7 +2833,7 @@ function weather(t){
   }
  }else if(bIdx===2){
   // Ambersteppe Cliffs: blowing golden desert dust -> sweeping sandstorm
-  let cnt=wLvl===0?26:wLvl===1?58:wLvl===2?115:175
+  let cnt=Math.round((wLvl===0?26:wLvl===1?58:wLvl===2?115:175)*many)
   if(wLvl>=2)rect(0,0,1280,720,wLvl===3?'rgba(126,76,26,0.24)':'rgba(126,82,32,0.12)')
   let dir=wind>=0?1:-1,spd=160+wLvl*130+Math.abs(wind)*6
   ctx.strokeStyle=wLvl>=2?'rgba(248,204,126,0.44)':'rgba(244,206,138,0.26)'
@@ -2840,7 +2855,7 @@ function weather(t){
  }else if(bIdx===3){
   // Wildmint Ruins: arcane storm rain + crackling lightning tempest
   if(wLvl>=1){
-   let cnt=wLvl===1?48:wLvl===2?125:195
+   let cnt=Math.round((wLvl===1?48:wLvl===2?125:195)*many)
    if(wLvl>=2)rect(0,0,1280,720,wLvl===3?'rgba(20,18,48,0.28)':'rgba(22,22,50,0.14)')
    ctx.strokeStyle='rgba(168,224,255,0.56)';ctx.lineWidth=1.35;ctx.beginPath()
    let sx=wind*0.26+12
@@ -2861,7 +2876,7 @@ function weather(t){
   }
  }else if(bIdx===4){
   // Frostbell Highlands: multi-layered drifting snowflakes -> driving blizzard
-  let cnt=wLvl===0?42:wLvl===1?78:wLvl===2?135:210
+  let cnt=Math.round((wLvl===0?42:wLvl===1?78:wLvl===2?135:210)*many)
   if(wLvl>=2)rect(0,0,1280,720,wLvl===3?'rgba(210,236,255,0.18)':'rgba(210,236,255,0.08)')
   for(let i=0;i<cnt;i++){
    let layer=i%3
@@ -2877,7 +2892,7 @@ function weather(t){
  }else if(bIdx===5){
   // Coral Tide Isles: ocean spray mist -> tropical coastal monsoon rain
   if(wLvl>=1){
-   let cnt=wLvl===1?52:wLvl===2?130:200
+   let cnt=Math.round((wLvl===1?52:wLvl===2?130:200)*many)
    if(wLvl>=2)rect(0,0,1280,720,wLvl===3?'rgba(14,48,62,0.22)':'rgba(18,54,68,0.11)')
    ctx.strokeStyle='rgba(196,252,255,0.56)';ctx.lineWidth=1.35;ctx.beginPath()
    let sx=wind*0.24+14
@@ -2891,7 +2906,7 @@ function weather(t){
   }
  }else if(bIdx===6){
   // Ember Basalt Hollow: drifting volcanic ash & embers -> falling fire rain
-  let ashCnt=wLvl===0?34:wLvl===1?58:wLvl===2?95:140
+  let ashCnt=Math.round((wLvl===0?34:wLvl===1?58:wLvl===2?95:140)*many)
   if(wLvl>=2)rect(0,0,1280,720,wLvl===3?'rgba(62,18,8,0.22)':'rgba(54,18,10,0.11)')
   for(let i=0;i<ashCnt;i++){
    let isEmber=(i%3)!==0
@@ -2903,20 +2918,22 @@ function weather(t){
   }
   if(wLvl>=2){
    // Falling fire rain streaks!
-   let fCnt=wLvl===2?34:68
+   let fCnt=Math.round((wLvl===2?34:68)*many)
    ctx.globalCompositeOperation='lighter'
    ctx.lineCap='round'
-   for(let i=0;i<fCnt;i++){
-    let x=((i*401+t*(wind*3+120))%1380+1380)%1380-50
-    let y=((t*(440+wLvl*85)+i*239)%760)-20
-    ctx.strokeStyle=i%2?'rgba(255,182,58,0.78)':'rgba(255,82,24,0.72)'
-    ctx.lineWidth=1.8+(i%2)*0.8
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-10-wind*0.18,y-18-wLvl*3);ctx.stroke()
+   for(let k=0;k<2;k++){ // all streaks of one colour in one stroke
+    ctx.strokeStyle=k?'rgba(255,182,58,0.78)':'rgba(255,82,24,0.72)';ctx.lineWidth=1.8+k*0.8;ctx.beginPath()
+    for(let i=k;i<fCnt;i+=2){
+     let x=((i*401+t*(wind*3+120))%1380+1380)%1380-50
+     let y=((t*(440+wLvl*85)+i*239)%760)-20
+     ctx.moveTo(x,y);ctx.lineTo(x-10-wind*0.18,y-18-wLvl*3)
+    }
+    ctx.stroke()
    }
   }
  }else if(bIdx===7){
   // Astral Crown: shimmering starlight motes -> celestial starfall / meteor rain
-  let starCnt=wLvl===0?24:wLvl===1?46:wLvl===2?76:115
+  let starCnt=Math.round((wLvl===0?24:wLvl===1?46:wLvl===2?76:115)*many)
   ctx.globalCompositeOperation='lighter'
   for(let i=0;i<starCnt;i++){
    let x=((i*311+t*(18+wind))%1320+1320)%1320-20
@@ -2926,14 +2943,12 @@ function weather(t){
    fxGlint(x,y,(1.3+(i%3)*0.65)*2.8,ctx.fillStyle,i)
   }
   if(wLvl>=2){
-   let mCnt=wLvl===2?22:44
+   let mCnt=Math.round((wLvl===2?22:44)*many)
    ctx.lineCap='round'
-   for(let i=0;i<mCnt;i++){
-    let x=((i*419+t*240)%1440)-80
-    let y=((t*(380+wLvl*70)+i*263)%780)-30
-    ctx.strokeStyle=i%2?'rgba(218,172,255,0.78)':'rgba(148,242,255,0.74)'
-    ctx.lineWidth=1.7+(i%2)*0.7
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-18,y-22);ctx.stroke()
+   for(let k=0;k<2;k++){
+    ctx.strokeStyle=k?'rgba(218,172,255,0.78)':'rgba(148,242,255,0.74)';ctx.lineWidth=1.7+k*0.7;ctx.beginPath()
+    for(let i=k;i<mCnt;i+=2){let x=((i*419+t*240)%1440)-80,y=((t*(380+wLvl*70)+i*263)%780)-30;ctx.moveTo(x,y);ctx.lineTo(x-18,y-22)}
+    ctx.stroke()
    }
   }
  }
@@ -2942,7 +2957,7 @@ function weather(t){
 function solar(t,u){
  let z=B.elapsed,p=Math.min(1,z*3.7),f=Math.max(0,(z-1.11)*3.4)
  ctx.save();ctx.globalAlpha=Math.max(.01,1-f)
- rect(0,0,1280,596,'#150d34e8')
+ rect(0,0,VW,596,'#150d34e8');ctx.translate((VW-1280)/2,0)
  ctx.save();ctx.translate(640,300)
  for(let j=0;j<62;j++){
  ctx.save();ctx.rotate(j*2.4+z*.4)
