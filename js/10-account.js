@@ -11,7 +11,7 @@
 // There are three places for heroes, with or without an account. The one being played is always 'bramble.v1', the others wait in 'bramble.hero.N'.
 // Every place has its own rev and mark. Changing the hero writes this one away, puts the other in its place and starts the game again.
 
-const AC_ON=false // becomes true when Google sign-in is set up in Supabase
+const AC_ON=true // false hides everything about accounts on the real page
 const acShown=()=>/^http/.test(location.protocol)&&!!NET_URL&&(AC_ON||location.hostname==='localhost')
 const AC_SES='bramble.auth',AC_SLOTS=3,AC_SLOT='bramble.slot',AC_HERO='bramble.hero.',AC_EXPECT='bramble.expect',AC_PKCE='bramble.pkce',AC_OLD='bramble.v1.before'
 const acGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
