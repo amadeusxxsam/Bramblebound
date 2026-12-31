@@ -29,7 +29,7 @@ function shotPush(u,v,p,x0,pit0,crit){
  if(!human(u)||v.hp<=0||v.boss||v.type===DUMMY||typeof ENEMY_3STATE!=='undefined'&&ENEMY_3STATE[v.type]?.flying)return
  if(v.x===x0&&(p.bull||crit)&&!u._aim?.push){(u._aim??={}).push=1;const to=clamp(v.x+(Math.sign(v.x-u.x)||u.dir)*SHOT.push,40,worldW()-40);v._slide=(v._slide||0)+v.x-to;v.x=to}
  if(Math.abs(v.x-x0)<12||pit0||!shotPit(v.x))return
- const coins=B.local||B.training||v._fell?0:12+Math.floor(stage/2);v._fell=true
+ const coins=B.local||B.training||v._fell?0:goldPay(12+Math.floor(stage/2));v._fell=true
  label(v,B.fluid?B.fluid.type==='lava'?'Into the lava!':'Into the water!':'Into the pit!','#ffb86b',true);chime('terrain');if(S.fx)spawnDebris(v.x,floorAt(v.x),12,1)
  if(coins){S.g+=coins;popWord(v,`+${coins} gold`,'#ffe28a',{item:'ui_gold_coin'})}
  const fall=Math.max(4,Math.round(v.max*SHOT.fall));if(!B.local)B.dealt+=Math.min(v.hp,fall);damage(v,fall,u)

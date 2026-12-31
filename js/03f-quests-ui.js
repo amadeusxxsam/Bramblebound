@@ -41,8 +41,9 @@ function qToday(){
  return [['win',2,{g:120,d:3,xp:100}],...pool].map(([k,goal,give],i)=>qMake(k,goal,give,'d'+d+(i?':'+k:''),i?q.d[k]:S.daily))
 }
 const qWeek=()=>Q_WEEKLY.map(([k,goal,give],i)=>qMake(k,goal,give,'w'+Q_WEEK()+(i?':'+k:''),i?qState().w[k]:S.weekly))
-const qMake=(k,goal,give,key,n)=>({key,icon:Q_TASKS[k].icon,name:Q_TASKS[k].name(goal),go:Q_TASKS[k].go,goal,give,n:Math.min(goal,Math.floor(n||0)),done:!!S.claims[key]})
-const qRoads=()=>Q_ROADS.map(r=>{const at=r.steps.findIndex(s=>!S.claims[s[1]]),i=at<0?r.steps.length-1:at,[goal,key,give]=r.steps[i],n=r.n();return {key,icon:r.icon,name:r.name,line:r.say(goal),go:r.go,goal,give,n:Math.min(goal,n),done:at<0,step:at<0?r.steps.length:at,of:r.steps.length}})
+const qLess=give=>give.g?{...give,g:goldPay(give.g,5)}:give
+const qMake=(k,goal,give,key,n)=>({key,icon:Q_TASKS[k].icon,name:Q_TASKS[k].name(goal),go:Q_TASKS[k].go,goal,give:qLess(give),n:Math.min(goal,Math.floor(n||0)),done:!!S.claims[key]})
+const qRoads=()=>Q_ROADS.map(r=>{const at=r.steps.findIndex(s=>!S.claims[s[1]]),i=at<0?r.steps.length-1:at,[goal,key,give]=r.steps[i],n=r.n();return {key,icon:r.icon,name:r.name,line:r.say(goal),go:r.go,goal,give:qLess(give),n:Math.min(goal,n),done:at<0,step:at<0?r.steps.length:at,of:r.steps.length}})
 // the extra reward for finishing the whole list
 const qBonus=(list,k)=>({key:(k==='day'?'d'+Q_DAY():'w'+Q_WEEK())+':all',give:Q_ALL[k],goal:list.length,n:list.filter(q=>q.done).length,done:!!S.claims[(k==='day'?'d'+Q_DAY():'w'+Q_WEEK())+':all']})
 const qFit=q=>!q.done&&q.n>=q.goal

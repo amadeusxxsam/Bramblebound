@@ -203,7 +203,7 @@ function rivalFire(u,p,id,mark,y,free){
 /* ---------- Prizes ---------- */
 // The Replica's wheel, once a day. Skill points are on it, but never promised.
 function replicaWheel(){
- const gold=Math.round((500+S.clears*12)/50)*50,shard=(v,w,col,big)=>({icon:'ui_mirror_shard',v,n:'×'+v,name:v+' Mirror Shard'+(v>1?'s':''),w,col,big,give(){S.shards=(S.shards||0)+v}})
+ const gold=goldPay(500+S.clears*12,25),shard=(v,w,col,big)=>({icon:'ui_mirror_shard',v,n:'×'+v,name:v+' Mirror Shard'+(v>1?'s':''),w,col,big,give(){S.shards=(S.shards||0)+v}})
  const point=(v,w)=>({icon:'ui_sp_star',v,n:'×'+v,name:v+' skill point'+(v>1?'s':''),w,col:'#d59a35',big:1,give(){S.sp+=v}})
  return [{icon:'ui_gold_coin',v:gold,n:hbNum(gold),name:hbNum(gold)+' gold',w:22,col:'#a63a33',give(){S.g+=gold}},shard(1,22,'#2f5f9a'),point(1,11),{icon:'whetstone',v:4,n:'×4',name:'4 '+MAT_BY_ID.whetstone.name+'s',w:14,col:'#1c6b66',give(){addMat('whetstone',4)}},
   shard(2,14,'#2f5f9a'),{icon:'ui_gems',v:5,n:'×5',name:'5 gems',w:10,col:'#5b3a86',give(){S.d+=5}},shard(3,4,'#d59a35',1),point(2,3)]
@@ -226,7 +226,7 @@ function duelEnd(win){
  pay.xp=Math.round((60+base*7.5)*(win?1:.15))
  const first=m===12&&win&&!st.buy.replica
  if(win){
-  S.daily++;S.weekly++;questDid('win');pay.g=Math.round((160+base*5)*(m===12&&!first?.5:1))
+  S.daily++;S.weekly++;questDid('win');pay.g=goldPay((160+base*5)*(m===12&&!first?.5:1))
   if(m===11){pay.a=DUEL_WIN;gear=duelLoot(st.foe);st.beaten=(st.beaten||0)+1;st.foe=null}
   else{st.mirrored=(st.mirrored||0)+1;if(first){st.buy.replica=1;S.shards=(S.shards||0)+1;const list=replicaWheel(),i=mkPick(list.map(x=>x.w));list[i].give();wheel={list,i};questDid('spin')}}
  }

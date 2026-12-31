@@ -1378,7 +1378,7 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
   const matIco=(id,sz=74)=>(typeof hasAtlasIcon==='function'&&hasAtlasIcon(id))?atlasIcon(id,sz):`<span style="font-size:44px">${MAT_BY_ID[id]?.glyph||ARROW_BY_ID[id]?.glyph||'◆'}</span>`
 
   // Card 1: Stage-scaled Gold
-  const goldAmt=180+stage*14+(hadBoss?120:0)
+  const goldAmt=goldPay(180+stage*14+(hadBoss?120:0))
   const card1={type:0,amt:goldAmt,title:'+'+goldAmt+' Gold',tag:'GOLD',rarity:'gold',icon:badge(8,74)}
 
   // Card 2: Gems or Upgrade Catalyst Pack
@@ -1420,6 +1420,11 @@ function results({local,win,text,stars,xp,g,o,token,frag}){
   }
 
   let deck=[card1,card2,card3,card4]
+  // Now and then a card teaches instead of giving a prize; a piece of gear is never replaced. The cards lie face down and one of four
+  // is drawn, so a card that is dealt 60 times in 100 is drawn 15 times in 100 (EXP), and 32 becomes 8 (a skill point).
+  const swap=card=>{const at=[0,1,2,3].filter(k=>![3,7].includes(deck[k].type));deck[at[Math.floor(rand()*at.length)]]=card}
+  if(S.lv<LEVEL_CAP&&rand()<.6){const xp=Math.round((60+stage*7.5)*2/5)*5;swap({type:7,amt:xp,title:'+'+hbNum(xp)+' EXP',tag:'EXP',rarity:'gem',icon:atlasIcon('ui_awaken_star',74)})}
+  if(rand()<.32)swap({type:8,amt:1,title:'+1 Skill point',tag:'SKILL POINT',rarity:'relic',icon:atlasIcon('ui_sp_star',74)})
   for(let k=deck.length-1;k>0;k--){let r=Math.floor(rand()*(k+1));[deck[k],deck[r]]=[deck[r],deck[k]]}
   B.fateDeck=deck
  }else{B.fateDeck=null}

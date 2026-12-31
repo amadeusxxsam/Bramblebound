@@ -6,6 +6,12 @@
 // tables, and refining recipes without touching core UI/combat loops.
 // ============================================================================
 
+// Every gold reward in the game passes through here: 25% less than the numbers written at the rewards themselves.
+const GOLD_RATE = 0.75;
+const goldPay = (n, step = 1) => Math.round(n * GOLD_RATE / step) * step;
+// The part of a piece's value that selling it brings back
+const GEAR_BACK = 0.165;
+
 const MAT_CATALOG = [];
 const MAT_BY_ID = Object.create(null);
 

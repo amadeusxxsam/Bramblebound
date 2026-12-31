@@ -210,7 +210,7 @@ const runTier=w=>w<10?{chest:'oak',n:1,wheel:0}:w<20?{chest:'silver',n:1,wheel:1
 function chestPiece(key,odds){const def=mkChestItem(mkPick(odds||AR_ODDS[key]));grantItem(def.id);questDid('chest');return def}
 function runPrize(w){
  const r=B.run,st=arState(),got=st.got[r.key]??={},fresh=!got[w],k=1+.35*r.from,cut=fresh?1:.33,t=runTier(w)
- const p={fresh,g:Math.round((120+w*22)*k*cut),xp:Math.round((40+w*9)*k*cut),a:fresh?runTokens(w,r.from,r.key==='time'):0,chest:t.chest,gear:[],wheel:null}
+ const p={fresh,g:goldPay((120+w*22)*k*cut),xp:Math.round((40+w*9)*k*cut),a:fresh?runTokens(w,r.from,r.key==='time'):0,chest:t.chest,gear:[],wheel:null}
  got[w]=1;S.g+=p.g;S.a+=p.a
  if(fresh){
   p.gear=seq(t.n).map(()=>chestPiece(t.chest,t.odds))
@@ -226,7 +226,7 @@ function runPrize(w){
 function runLoot(id,n,name,tier){const l=B.run.loot[id]??={n:0,name,tier};l.n+=n}
 // tier 1 to 3. The luckier wheel of Time Attack holds a quarter more and its great prizes come more often.
 function arenaWheel(tier,lucky=false){
- const k=lucky?1.25:1,g=n=>Math.round(n*k/50)*50,n=x=>Math.max(1,Math.round(x*k)),j=tier-1
+ const k=lucky?1.25:1,g=n=>goldPay(n*k,50),n=x=>Math.max(1,Math.round(x*k)),j=tier-1
  const gold=(v,w,col,big)=>({icon:'ui_gold_coin',v,n:hbNum(v),name:hbNum(v)+' gold',w,col,big,give(){S.g+=v}})
  const gems=(v,w,col,big)=>({icon:'ui_gems',v,n:'×'+v,name:v+' gems',w,col,big,give(){S.d+=v}})
  const mat=(id,v,w,col,big)=>({icon:id,v,n:'×'+v,name:v+' '+MAT_BY_ID[id].name+(v>1?'s':''),w,col,big,give(){addMat(id,v)}})

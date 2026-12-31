@@ -8817,3 +8817,26 @@ html{touch-action:pan-x pan-y;overscroll-behavior:none}#atlasVp{touch-action:non
 .phone #modal :is(.fg-tool b,.hr-step b,.st-node em){font-size:15.5px!important}.phone #modal :is(.fg-tile u,.st-node u,.fg-badge span){font-size:13.5px!important}
 .phone #modal :is(.fg-btn.sm,.hb-turn button){font-size:16px!important}
 .phone #modal .fg-name small{white-space:nowrap}.phone #modal :is(.q-text h4,.hb-stats span){font-size:15px!important}.phone #modal .q-text p{font-size:13px!important}.phone #modal .fc-stat :is(small,i){font-size:13.5px!important}
+
+/* Market: selling parts and the shopkeeper's requests (03l-market-trade.js) */
+.mk-post{gap:1px}
+.mk-post button:not(.fg-btn){height:39px;font-size:14.5px}
+.mk-floor.c10{grid-template-columns:minmax(0,1fr)}
+.rq-room{display:grid;grid-template-columns:minmax(0,1fr) 230px minmax(0,1.12fr);gap:16px;align-items:center;min-height:0}
+.rq-card{padding:22px 24px 24px;gap:12px}
+.rq-card .fg-btn.big{min-width:220px}
+.rq-list{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:8px}
+.rq-list li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 14px 7px 8px;border-radius:12px;text-align:left;background:#ffffff0a;box-shadow:inset 0 0 0 1px #ffffff14}
+.rq-list li.ok{background:#4fd0a01a;box-shadow:inset 0 0 0 1px #4fd0a080}
+.rq-list b{display:block;font-size:16px;color:#fff0cc}
+.rq-list small{display:block;margin-top:3px;font-size:13px;line-height:1.25;color:#cfc6da}
+.rq-list em{font:400 18px/1 var(--num);font-style:normal;white-space:nowrap;color:#ffb39a}
+.rq-list li.ok em{color:#9ff0cc}
+.rq-pay{margin:2px 0;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:#f3dfb0}
+.rq-done{margin:4px 0;font-size:16px;font-weight:700;color:#9ff0cc}
+.rq-chest{display:flex;align-items:center;gap:14px;width:100%}
+.rq-chest .mk-chest{flex:none;width:124px}
+.rq-chest p{margin:0;text-align:left;font-size:14px;line-height:1.35;color:#d9d0e0}
+.rq-chest p b{display:block;font-size:18px;color:color-mix(in srgb,var(--rim) 70%,#fff)}
+.rq-mid{align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.rq-mid>p{margin:8px 0 0;text-align:center;font-size:14px;color:#f3e2c0;text-shadow:0 1px 3px #000}

@@ -102,7 +102,7 @@ function hbCard(){
  const x=item(i),keep=inUse(i)||i===S.old,mine=S.bag.includes(i),chk=canEquipItem(x)
  return `<aside class="hb-card" data-grade="${x.rar}" style="--rim:${colors[x.rar]}">${shut}<div class="hb-ctop"><span class="hb-cpic">${hbArt(x,x.isBroken?74:92,true)}</span><div><h2>${x.name}${x.u?' +'+x.u:''}</h2><p class="hb-kind">${titleOf(x)} ${x.slot?slots()[x.slot].replace(/ I+$/,'').toLowerCase():'weapon'}, <span class="lv ${S.lv>=x.reqLv||x.bypassLv?'':'short'}">level ${x.reqLv}</span></p></div></div>
   ${hbFacts(x).html}${x.traitText?`<p class="hb-trait">${x.traitText.replace(/ · /g,', ')}</p>`:''}${chk.ok||x.isBroken?'':`<p class="hb-trait shut">${chk.reason}</p>`}${mine?`<div class="hb-dur ${x.isBroken?'is-broken':x.isWorn?'is-worn':''}"><span>${x.isBroken?'Broken':x.isWorn?'Worn, 15% weaker':'Durability'}</span><b>${x.dur} / ${x.maxDur}</b><s><i style="width:${Math.round(x.durPct*100)}%"></i></s></div>`:''}
-  <div class="hb-acts"><div class="hb-three">${x.isBroken?'':hbBtn('Forge',`upgradeBench(${i})`,'brass')}${hbBtn(`Sell ${fgGold(Math.floor(x.price*.22))}`,'sellGear()','plain',keep,keep?'Take it off first':'')}${hbBtn('Dismantle','confirmDismantle()','plain',keep,keep?'Take it off first':'Break it down into materials')}</div></div></aside>`
+  <div class="hb-acts"><div class="hb-three">${x.isBroken?'':hbBtn('Forge',`upgradeBench(${i})`,'brass')}${hbBtn(`Sell ${fgGold(Math.floor(x.price*GEAR_BACK))}`,'sellGear()','plain',keep,keep?'Take it off first':'')}${hbBtn('Dismantle','confirmDismantle()','plain',keep,keep?'Take it off first':'Break it down into materials')}</div></div></aside>`
 }
 // The one thing you most likely want to do with what you picked
 function hbQuick(){

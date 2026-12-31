@@ -1556,7 +1556,7 @@ function confirmDismantle(){
 }
 function sortBag(){S.inv.sort((a,b)=>item(a.uid).slot-item(b.uid).slot||item(b.uid).rar-item(a.uid).rar||a.uid-b.uid);syncBagIds();save();drawBag();toast('Sorted by slot and rarity')}
 function sellGear(){
- let i=selection,x=item(i),q=Math.floor(x.price*.22)
+ let i=selection,x=item(i),q=Math.floor(x.price*GEAR_BACK)
  if(i<10000||inUse(i)||!S.bag.includes(i)||i===S.old)return
  gameConfirm('Sell Equipment',`Sell <b>${x.name}</b> permanently for <b>${q} Gold</b>? All enhancements will be lost.`,()=>{
   S.g+=q;removeInstance(i);selection=-1;save();drawBag();toast(`Sold ${x.name} for ${q} Gold`)

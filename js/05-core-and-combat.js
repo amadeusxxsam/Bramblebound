@@ -112,7 +112,8 @@ function help(back='settings()'){
   'Later biomes are made for better gear. If a stage is too hard, forge your gear, farm the arena or an earlier stage, and come back.'])}
  ${part('Harvest and forge',[
   'Break logs, mushrooms, dew flowers, lanterns and brambles for materials. You keep them only if you win.',
-  'The Forge’s four refining skills unlock better materials. Enhancing needs stones and gold: Whetstone to +4, Sunstone to +8, Astral Core to +12.'])}</div>`,true,back)}
+  'The Forge’s four refining skills unlock better materials. Enhancing needs stones and gold: Whetstone to +4, Sunstone to +8, Astral Core to +12.',
+  'The Market buys spare parts and ingredients. Under Requests it asks for something new every day: one order for good gold, and one trade for a chest.'])}</div>`,true,back)}
 function need(){return Math.round(160+55*(S.lv-1)+12*Math.pow(S.lv-1,1.35))}
 // What a stage on the map teaches. The first win pays far more, most of all on elite and boss stages. A replay stays below
 // a third of a level: each new level gives 3 energy back, so richer replays would never run out of energy.
@@ -299,9 +300,9 @@ function unlockClass(c){
 }
 
 function titleOf(x){return (ITEM_TIERS[x.rar]||ITEM_TIERS[0]).name}
-// What the shops ask for a weapon of each tier, armour a quarter less: about 1, 5, 15, 30 and 60 wins at the level it is made for.
+// What the shops ask for a weapon of each tier, armour a quarter less. Raised in v197 by 20% for Common up to 40% for Astral.
 // Buying is the comfortable way and stays several times dearer than the Forge. x.price is only what you get back from (see sellGear).
-const SHOP_PRICE=[160,1100,4500,14000,36000]
+const SHOP_PRICE=[192,1375,5850,18900,50400]
 const shopPrice=x=>Math.round(x.price/(160*ITEM_TIERS[x.tier||0].priceMult)*SHOP_PRICE[x.tier||0]*(x.source==='craft'?2:mkGuest(x)?1.5:1)/10)*10
 const fullCost=x=>Math.round(shopPrice(x)*(1-mkLv().cut/100))
 function cost(x){return Math.round(fullCost(x)*(1-mkOff(x)/100))}
@@ -1390,7 +1391,7 @@ function end(win){
  if(typeof document!=='undefined'&&document.body)document.body.classList.remove('ult-cinema')
  B.state='end';endTrial();$('toast').textContent='';let local=mode===4,fresh=!mode&&stage===S.clears
  const hadBoss=B.units.some(u=>u.npc&&u.boss)
- let stars=win?mode?1+(B.units[0].hp>B.units[0].max*.6)+(B.turns<=5):1:0,first=!mode&&win&&stageFirst(stage),xp=!mode||mode===7?win?stageXp(stage,first):Math.round((60+stage*7.5)*.15):win?Math.round(60+stage*7.5):8,g=win?160+stage*5:20,o=0,token=win&&mode?2:0,frag=win&&(mode===5||mode===6||hadBoss)?(mode===6?3:1):0
+ let stars=win?mode?1+(B.units[0].hp>B.units[0].max*.6)+(B.turns<=5):1:0,first=!mode&&win&&stageFirst(stage),xp=!mode||mode===7?win?stageXp(stage,first):Math.round((60+stage*7.5)*.15):win?Math.round(60+stage*7.5):8,g=goldPay(win?160+stage*5:20),o=0,token=win&&mode?2:0,frag=win&&(mode===5||mode===6||hadBoss)?(mode===6?3:1):0
  G.querySelector('.path-badge')?.remove();B.goalsWon=B.riskWon=null
  B.firstWin=first;B.victoryMats={};B.victoryBp=null;B.victoryArrows=null
  B.fateAllowed=!!(win&&!local&&mode);B.starWheel=null // on the map the stars decide, see starPrizes
@@ -1443,6 +1444,12 @@ function end(win){
  let text=local?(alive()[0]?.name||'—')+' '+'wins':win?'Victory!':'Defeat'
  results({local,win,text,stars,xp,g,o,token,frag})
 }
+// The bar under the cards follows when a card taught something
+function fateXpShow(n){
+ const strip=M.querySelector('.vs-xp-strip');if(!strip)return
+ strip.querySelector('.vsx-lv').textContent='LV. '+S.lv;strip.querySelector('.v-xp-bar i').style.setProperty('--xp-w',clamp(100*S.xp/Math.max(1,need()),0,100).toFixed(1)+'%')
+ strip.querySelector('.vsx-track small').textContent=`${S.xp} / ${need()} XP`;strip.querySelector('.vsx-gain').textContent+=`, card +${n} XP`
+}
 function loot(j){
  if(!$('loot')||B.gotLoot||!B.fateDeck)return
  B.gotLoot=true;if(!mode)(S.fateClaimed??={})[stage]=1
@@ -1456,6 +1463,8 @@ function loot(j){
   if(card.mats){for(const mid in card.mats)addMat(mid,card.mats[mid])}
   else if(card.matId){addMat(card.matId,card.amt||1)}
  }
+ else if(card.type===7){gainXp(card.amt);fateXpShow(card.amt)}
+ else if(card.type===8)S.sp+=card.amt
  else if(card.type===6&&card.arrowId&&typeof addArrows==='function'){addArrows(card.arrowId,card.amt||6)}
  save()
  sound(580,.55,1560,.08)

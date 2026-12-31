@@ -81,6 +81,12 @@ function energyEmpty(){
  P('cons_energy','Acorn Cordial','Energy','#ffbf3a',0,'energy','Gives 1 energy for the map.',{outside:true,gems:10,daily:3},4,150,{royal_honeycore:1,glow_pollen:2,acorn_shell:3},1)
  P('cons_clover','Clover Draught','Clover','#7be05a',220,'clover','Your next battle on the map drops rare materials more often.',{outside:true},3,80,{wild_clover:6,distilled_dew:1},1)
  CONS_BY_ID.cons_repair_kit.outside=true
+ // The Market asks 50% more for the simple drinks, up to twice as much for the strongest, and sells only so many of each a day.
+ // Brewing them costs what it always did. base = the price before that.
+ for(const c of CONSUMABLE_CATALOG){
+  const b=c.base=c.price;if(c.gems)continue
+  c.price=Math.round(b*(b<=70?1.5:b<=110?1.65:b<=200?1.8:2)/5)*5;c.daily=b<=70?8:b<=110?5:b<=200?3:1
+ }
 }
 const CONS_ORDER=['heal','sp','rage','shield','antidote','purify','crit','giant','vamp','thorn','calm','eagle','swift','chrono','phoenix','energy','clover','repair']
 const consShelf=()=>CONSUMABLE_CATALOG.slice().sort((a,b)=>CONS_ORDER.indexOf(a.effect)-CONS_ORDER.indexOf(b.effect)||a.idx-b.idx)

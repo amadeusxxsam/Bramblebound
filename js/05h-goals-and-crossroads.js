@@ -102,7 +102,7 @@ function starWheelGone(){const w=B?.starWheel;if(w&&!w.shown){w.shown=true;setTi
 function goalsEarn(s){
  const now=1|goalsOf(s).reduce((a,[k,n],i)=>a|(GOALS[k].ok(n)?2<<i:0),0),was=goalBits(s),fresh=goalCount((now&~was)&6)
  S.goals??={};S.goals[s]=was|now;S.stars[s]=goalCount(was|now)
- const g=fresh*(120+s*8),d=fresh*2;S.g+=g;S.d+=d
+ const g=fresh*goldPay(120+s*8),d=fresh*2;S.g+=g;S.d+=d
  return {now,was,all:was|now,g,d}
 }
 
