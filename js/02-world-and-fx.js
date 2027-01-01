@@ -1122,7 +1122,7 @@ function drawBattleMinimap(){
  mctx.restore()
 }
 function hudMarkup(can,label){
- let u=actor(),v=closest(u),a=u.team===0?u:v,b=u.team===0?v:u
+ let u=actor(),v=nearFoe(u)||B.units.find(h=>h!==u)||u,a=u.team===0?u:v,b=u.team===0?v:u
  function side(h,l){
   return `<div title="${bestiaryHint(h)}" class="duelist ${h.kit?.mirror?'glass ':''}${l?'ally':'rival'} ${u===h?'lit':''}" onclick="panToUnit(${h.i})"><div class="df-portrait"><canvas width=134 height=134 id="peer${h.i}"></canvas></div><div class=seat><div class="duelname${h.name.replace(/ · (NPC|Boss)/g,'').length>15?' long':''}">${h.name.replace(/ · (NPC|Boss)/g,'')}</div><div class="life"><i id="life${h.i}" style="width:${100*h.hp/h.max}%"></i><span id="health${h.i}">${h.hp} / ${h.max}</span></div><div class=fury><i id="fury${h.i}" style="width:${h.rage}%"></i></div></div></div>`
  }
@@ -1131,7 +1131,8 @@ function hudMarkup(can,label){
  let action=(i,j,u=human(actor())?actor():B.units[0])=>{let sk=skillById(i),isUlt=sk?.kind==='ultimate',noRage=isUlt&&u.rage<100,noSp=!isUlt&&u.sp<costSkill(i),readyUlt=isUlt&&u.rage>=100&&u.cd[i]===0,costTxt=u.cd[i]>0?'◷'+u.cd[i]:isUlt?'ULT':costSkill(i)+' SP';return `<button aria-label="${skillName(i)}" title="${skillName(i)} · ${desc(i)}" class="skillkey${isUlt?' ultkey':''}${readyUlt?' ult-ready':''}${B.chosen===i?' armed':''}" onclick="choose(${i})" ${!can||u.cd[i]>0||noRage||noSp||(i===39&&u.revive)?'disabled':''}><span class="sk-expand"><em class="sk-name">${skillName(i)}</em><i class="sk-sub">— ${costTxt} —</i></span><span class="medallion">${rune(i,icoSz)}</span><span class="sk-ring" aria-hidden="true"></span><sup>${ROMAN[j]||(j+1)}</sup><span class="sk-cost">${costTxt}</span><b>${skillName(i)}</b></button>`}
  let w='Calm|Breeze|Rain|Storm'.split('|')[B.weather]
  let wTxt=B.wind===0?'Calm':'Wind '+(B.wind<0?'◀ ':'▶ ')+Math.abs(B.wind)
- let targeted=can&&(move7(B.chosen)>=0||isTargetedSkill(B.chosen))
+ const selfCast=can&&selfUlt(B.chosen)
+ let targeted=can&&(move7(B.chosen)>=0||isTargetedSkill(B.chosen)||selfCast)
  let lock=can?'':'disabled',l=can?u:B.units[0]
  const lastPct=Number.isFinite(B.lastPower)?clamp((B.lastPower-10)/0.9,0,100):-1
  return `<div id=arena></div>
@@ -1155,7 +1156,7 @@ function hudMarkup(can,label){
   </div>
   <div id=timeline class="df-turn-banner" title="Turn Forecast · Click any portrait to scout"></div>
  </div>
- <div class="bhud-aim${lock?' hud-locked':''}" data-biome="${clamp(B.biomeIdx??world??0,0,7)}">
+ <div class="bhud-aim${lock||selfCast?' hud-locked':''}" data-biome="${clamp(B.biomeIdx??world??0,0,7)}">
   <div class="bhud-aim-art" aria-hidden="true"></div>
   <button id=left class="bhud-aim-btn bhud-aim-l" aria-label="Move left" title="Move Left (A)" ${lock}>◀</button>
   <button id=right class="bhud-aim-btn bhud-aim-r" aria-label="Move right" title="Move Right (D)" ${lock}>▶</button>

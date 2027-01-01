@@ -157,7 +157,7 @@ function runScene(){
 }
 function runSpawn(){
  const r=B.run,h=B.units[0]
- B.units=[h];B.index=0;h.at=0;clearStacks(h) // the hero opens every wave
+ B.units=[h,...alliesOn(h)];B.index=0;h.at=0;clearStacks(h) // the hero opens every wave
  runScene()
  r.queue=runWave(B.wave);r.size=r.queue.length;r.slot=0
  runFill();arenaNeeds()
@@ -210,7 +210,7 @@ const runTier=w=>w<10?{chest:'oak',n:1,wheel:0}:w<20?{chest:'silver',n:1,wheel:1
 function chestPiece(key,odds){const def=mkChestItem(mkPick(odds||AR_ODDS[key]));grantItem(def.id);questDid('chest');return def}
 function runPrize(w){
  const r=B.run,st=arState(),got=st.got[r.key]??={},fresh=!got[w],k=1+.35*r.from,cut=fresh?1:.33,t=runTier(w)
- const p={fresh,g:goldPay((120+w*22)*k*cut),xp:Math.round((40+w*9)*k*cut),a:fresh?runTokens(w,r.from,r.key==='time'):0,chest:t.chest,gear:[],wheel:null}
+ const p={fresh,g:goldPay((120+w*22)*k*cut),xp:Math.round((40+w*9)*k*cut*(r.key==='time'?1.5:ARENA_XP)),a:fresh?runTokens(w,r.from,r.key==='time'):0,chest:t.chest,gear:[],wheel:null}
  got[w]=1;S.g+=p.g;S.a+=p.a
  if(fresh){
   p.gear=seq(t.n).map(()=>chestPiece(t.chest,t.odds))

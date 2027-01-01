@@ -44,7 +44,7 @@ function pathStart(sure){
 // The next fight stands ready behind the cards; it begins when you have turned one over.
 function pathNext(n){
  const r=B.run,h=B.units[0],b=Math.min(r.top,Math.floor((n-1)*(r.top+1)/PATH_LEN)),night=n>4,{boss,all}=arFoes(b)
- B.wave=n;B.units=[h];B.index=0;h.at=0;clearStacks(h);r.card=null;pathBadge()
+ B.wave=n;B.units=[h,...alliesOn(h)];B.index=0;h.at=0;clearStacks(h);r.card=null;pathBadge()
  B.isNight=night;B.landIdx=night?9:8;B.h=B.initial.slice();B.scars=[];B.dirty=true;B.lo=0;B.hi=worldW();h.y=floorAt(h.x)
  if(b!==r.biome){r.biome=b;stage=b*13+stage%13%8;world=b;B.biomeIdx=b;B.subIdx=stage%13;arenaLayout()}
  // Strength climbs from 60% to 115% of your own best. Two smaller foes share one foe's strength.
@@ -119,7 +119,7 @@ function pathEnd(win,left=false){
  const r=B.run,st=arState(),n=r.cleared,kept=win?r.pot:r.pot.length?[r.pot[Math.floor(rand()*r.pot.length)]]:[]
  B.state='end';G.querySelector('.path-badge')?.remove();finalizeBattleDurability()
  for(const p of kept)pathGive(p)
- const xp=n*45+(win?200:0),purse={g:0,a:0,d:0,xp};if(win)for(const p of kept)if(purse[p.id]!==undefined)purse[p.id]+=p.n
+ const xp=Math.round((n*45+(win?200:0))*ARENA_XP),purse={g:0,a:0,d:0,xp};if(win)for(const p of kept)if(purse[p.id]!==undefined)purse[p.id]+=p.n
  const loot=(win?r.pot.filter(p=>purse[p.id]===undefined):r.pot).map(p=>({id:p.icon,name:p.name,tier:p.tier,n:p.n,lost:!kept.includes(p)}))
  save()
  arFinish({win,title:win?'The Thornpath is yours':left?'You left the path':n?`Fallen in fight ${n+1}`:'Fallen in the first fight',sub:win?'All eight fights won!':`Your best is ${st.pathBest||0} of ${PATH_LEN}`,look:appearance(),

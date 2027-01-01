@@ -239,7 +239,7 @@ const SK_STATS={
  66:r=>[['Form',huskForm(r).name],['Horn, up close',skPct((.58+.12*r)*1.15)],['Soul breath, from afar',skPct((.58+.12*r)*.85)],['Health, of yours',Math.round(huskForm(r).hp*100)+'%'],['Husks at once',r>3?3:2],['Reach, after walking',skM(minionRange('husk',r))]],
  67:r=>[['Shield',28+12*r],['Next hit thrown back','45%'],['Lasts',skT(2)]],
  68:r=>[['Minion health and damage','+'+15*r+'%'],['Blast when one falls',skPct(.45+.12*r)]],
- 69:r=>[['Damage to a lone foe',skPct(.85+.1*r)],['Damage to its friend','115%'],['Reach',skM(skillRange(69,r))]],
+ 69:r=>[['Strength of its attacks',skPct(.85+.1*r)],['Controlled for',r>4?'1 turn, 30%: 2 turns':skT(1)],['Reach',skM(skillRange(69,r))]],
  70:r=>[['Blast, each minion',skPct(1.25+.22*r)],['Stamina, each minion','+25'],['Rage, each minion','+10']],
  71:r=>[['Beetles',3],['Damage, each beetle',skPct(.75+.18*r)],['Shield',45+18*r]]
 }

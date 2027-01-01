@@ -151,7 +151,8 @@ function rivalError(u,v){
  return e
 }
 function rivalStep(u,dt){
- const k=u.kit,v=closest(u);if(!v)return
+ if(u._self){if(B.elapsed>.9)selfAct(u);return}
+ const k=u.kit,v=nearFoe(u);if(!v)return
  const p=k.turn??={t:0,at:.6,free:0,fails:0};p.t+=dt
  if(B.aiIntent)B.aiIntent.t+=dt
  if(p.walk){
@@ -186,8 +187,9 @@ function rivalStep(u,dt){
  // 4. the best blow it can pay for, with a little whim
  const rage=rageShotReady(u);let id=-1,top=(rage?2.6:1)*(.85+rand()*.3)
  if(p.fails<1)for(const n of k.load)if(RIVAL_HIT[n]&&rivalCan(u,n)&&rivalReach(u,v,n)){const s=RIVAL_HIT[n](u,v)*(.8+rand()*.4);if(s>top){top=s;id=n}}
- const sk=skillById(id),err=rivalError(u,v),[cx,cy]=unitCenter(v),was=[u.angle,u.power]
- if(id<0||sk.kind==='shot'){solveBallisticAi(u,v,{err,...rivalFlight(id,k.skills[id]||1)})}else u.dir=v.x>=u.x?1:-1
+ const sk=skillById(id),err=rivalError(u,v),shot=id<0||sk.kind==='shot';if(shot)pickPrey(u) // a plain shot may also go at one of your minions
+ const [cx,cy]=unitCenter(v),was=[u.angle,u.power]
+ if(shot){solveBallisticAi(u,u._prey||v,{err,...rivalFlight(id,k.skills[id]||1)})}else u.dir=v.x>=u.x?1:-1
  const off=(rand()-.5)*err*(sk?.target==='ground'?.6:0)
  p.aim={id,t0:p.t,a0:was[0],p0:was[1],a1:u.angle,p1:u.power,mark:clamp(cx+off,30,worldW()-30),y:cy+(rand()-.5)*err*.35};[u.angle,u.power]=was
  B.aiIntent={...rivalSay(id,rage),t:0};chime('telegraph')
@@ -223,7 +225,7 @@ function duelEnd(win){
  const m=mode,st=arState(),[me,foe]=B.units,base=Math.min(103,S.clears),pay={g:0,d:0,xp:0,a:0};let gear=[],wheel=null
  document.body.classList.remove('ult-cinema');B.state='end';B.champ=win?me:foe;B.finishAt=time;endTrial();$('toast').textContent='';G.querySelector('.ar-banner')?.remove()
  missions();if(B.dealt>0)questDid('damage',Math.round(B.dealt))
- pay.xp=Math.round((60+base*7.5)*(win?1:.15))
+ pay.xp=Math.round((60+base*7.5)*(win?1:.15)*ARENA_XP)
  const first=m===12&&win&&!st.buy.replica
  if(win){
   S.daily++;S.weekly++;questDid('win');pay.g=goldPay((160+base*5)*(m===12&&!first?.5:1))

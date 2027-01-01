@@ -154,7 +154,7 @@ function b5Exec(u, intent) {
       cd.swoop = 3;
       const hoverY = ENEMY_3STATE[u.type].hoverY || 126, startAlt = u.flyAlt || 0;
       u._flyRot = 0; b2Sfx('owl'); say('🦉 Silent Swoop!', '#ffd48a');
-      B.b1Act = { kind: 'wasp_sting', u, target: hero, phase: 'approach', t: 0, startX: u.x, startY: u.y - hoverY - startAlt, startAlt, hoverY, targetX: clamp(hero.x + side * 78, 70, worldW() - 70), targetY: hero.y - 54, side, hitDone: false };
+      B.b1Act = { kind: 'wasp_sting', u, target: hero, phase: 'approach', t: 0, startX: u.x, startY: u.y - hoverY - startAlt, startAlt, hoverY, targetX: clamp(hero.x + side * 78, 70, worldW() - 70), targetY: unitCenter(hero)[1], side, hitDone: false };
       B.state = 'b1act'; B.elapsed = 0; return true;
     }
     case 'dust': cd.dust = 4; return b5Fire(u, hero, 'frost', { b1Scale: 46, dmgMul: .9, rad: 100, b5Effect: 'dazzle' }, [34, 42, 26, 50]);

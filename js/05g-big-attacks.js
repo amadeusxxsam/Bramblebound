@@ -30,7 +30,7 @@ const bigHurts=(b,x)=>b.plan.safe?!b.zones.some(z=>Math.abs(x-z.x)<=z.r):b.zones
 
 // Called while it is the boss's turn. true: the big attack takes this turn.
 function bigTurn(u){
- if(!u.boss||u.mindControl>0||B.aiIntent)return false
+ if(!u.boss||u._charm||u._ally||B.aiIntent)return false
  if(u._bigDazed){if(B.elapsed>.45){u._bigDazed=false;label(u,'Dazed','#ffe08a');bigPass(1.1)}return true}
  const b=B.big
  if(b?.u===u){
@@ -40,7 +40,7 @@ function bigTurn(u){
   return true
  }
  if(b||u._turnsTaken%4!==2)return false
- const h=closest(u);if(!h||h.npc)return false
+ const h=nearFoe(u);if(!h||h.npc)return false
  if(B.elapsed>.45)bigGather(u,h)
  return true
 }

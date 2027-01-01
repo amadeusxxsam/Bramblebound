@@ -778,6 +778,7 @@ function hitEnemyAlpha(a,px,py){
  return m.data[gy*S+gx]===1
 }
 function unitCenter(a){
+ if(isMinion(a))return minionMid(a)
  const box=enemy3StateDrawBox(a)
  if(box){
   const m=ensureEnemyMask(box.e3)
@@ -849,11 +850,12 @@ function petArt(c,x,y,size,t,o){
   let swap=1,fromPose=null,calm=1
   if(b2a){
    if(b2a._petState!==state){b2a._petFrom=b2a._petState||state;b2a._petState=state;b2a._petSwapT=t}
-   swap=clamp((t-(b2a._petSwapT??-9))/.18,0,1)
+   swap=clamp((t-(b2a._petSwapT??-9))/(k===52?.46:.18),0,1);if(k===52)swap=swap*swap*(3-2*swap) // the spirit flows from one pose into the next
    if(swap<1&&b2a._petFrom!==state)fromPose=b2a._petFrom
    const dtA=clamp(t-(b2a._petT??t),0,.1);b2a._petT=t
    b2a._driftK=(b2a._driftK??1)+((state==='attack'?0:1)-(b2a._driftK??1))*Math.min(1,dtA*9)
    calm=b2a._driftK
+   if(k===52){const f=Math.min(1,dtA*9);cast=b2a._kickS=(b2a._kickS||0)+(cast-(b2a._kickS||0))*f;const r=state==='hit'?clamp(hitPose/.68,0,1):0;b2a._recS=(b2a._recS||0)+(r-(b2a._recS||0))*f}
   }
   let h=profile?126:size*(e3.scale||420),w=h*(fw/fh)
   const flyAlt=e3.flying?(o.flyAlt||0):0
@@ -901,7 +903,7 @@ function petArt(c,x,y,size,t,o){
    if(state==='hit'){
     if(!useStrip){
      let hpEase=o.dbgPose==='hit'?0.75:clamp(hitPose>0?hitPose/0.68:hit,0,1)
-     let recoil=Math.sin(Math.min(1,hpEase*1.35)*Math.PI*0.5)
+     let recoil=b2a&&k===52?b2a._recS*.7:Math.sin(Math.min(1,hpEase*1.35)*Math.PI*0.5)
      ox=driftX-recoil*24;oy=hover-recoil*9;rot=-recoil*0.11;sx3=1-recoil*0.04;sy3=1+recoil*0.04
     }
    }else if(state==='attack'){
@@ -922,11 +924,11 @@ function petArt(c,x,y,size,t,o){
   }
   if(owl&&state==='idle')oy+=owlLift(o.animKey,h)
   // a creature with a skeleton breathes, ducks and sways through its own bones
-  const boned=!profile&&!useStrip&&!(o.curled)&&(k===51||state==='idle')&&typeof RIGS!=='undefined'&&!!RIGS[k]&&!!o.animKey
+  const boned=k!==52&&!profile&&!useStrip&&!(o.curled)&&(k===51||state==='idle')&&typeof RIGS!=='undefined'&&!!RIGS[k]&&!!o.animKey
   if(boned&&state==='idle'){sx3=1;sy3=1;rot=0}
   if(b2a){
    const bounce=boned&&k!==51?0:swap<1?Math.sin(Math.PI*swap):0,duck=boned?0:o.crouch||0
-   sx3*=1+bounce*.035+duck*.07;sy3*=1-bounce*.035-duck*.1
+   const soft=k===52?.3:1;sx3*=1+bounce*.035*soft+duck*.07;sy3*=1-bounce*.035*soft-duck*.1
   }
   // a pose drawn smaller in its sheet is scaled back up, so the body keeps one size
   const poseZoom=p=>p==='attack'?e3.atkZoom||1:p==='hit'?e3.hitZoom||1:1
@@ -942,7 +944,7 @@ function petArt(c,x,y,size,t,o){
    if(old?.complete&&old.naturalWidth){
     const n=fromPose==='idle'?e3.idleFrames||1:1,nc=n>1?e3.idleCols||n:1,ow=old.naturalWidth/nc,oh=old.naturalHeight/(n>1?e3.idleRows||1:1),f=n>1?Math.floor(Math.abs(wt*(e3.idleFps||8))%n):0,dh=h*poseZoom(fromPose)/zoom,dw=dh*ow/oh
     c.globalAlpha=Math.min(1,(1-swap)*2)
-    c.drawImage(old,f%nc*ow,Math.floor(f/nc)*oh,ow,oh,-dw*.5+(fromPose==='attack'&&e3.atkShift||0)*dw,-dh*(e3.footY||.96),dw,dh)
+    if(k===52)wispBody(c,old,dw,dh,e3.footY,t,0);else c.drawImage(old,f%nc*ow,Math.floor(f/nc)*oh,ow,oh,-dw*.5+(fromPose==='attack'&&e3.atkShift||0)*dw,-dh*(e3.footY||.96),dw,dh)
     c.globalAlpha=Math.min(1,swap*2)
    }
   }
@@ -985,18 +987,13 @@ function petArt(c,x,y,size,t,o){
    else{
     c.drawImage(img,axA,ayA,fw,fh,-w*0.5,drawY,w,h)
    }
-  }else if(k===60&&!profile)rbBody(c,img,0,0,fw,fh,w,h,-h*e3.footY,o.animKey,t)
+  }else if(k===52&&!profile)wispBody(c,img,w,h,e3.footY,t,o.sink||0) // it sways over its urn and pours down into it
+  else if(k===60&&!profile)rbBody(c,img,0,0,fw,fh,w,h,-h*e3.footY,o.animKey,t)
   else if(!boned||!rigDraw(c,k,img,w,h,e3.footY||.96,t,o)){
    c.drawImage(img,-w*0.5+(state==='attack'&&e3.atkShift||0)*w,-h*(e3.footY||0.96),w,h)
   }
   }
-  // the Wisp-Monk pours down into its urn: everything above the rim slides in and out of sight
-  if(o.sink>0){
-   // the urn is its lower half plus the raised lid; the rest is the spirit
-   const rim=-h*(e3.footY-.5),lx=-w*.44,ly=-h*(e3.footY-.12),lw=w*.21,lh=h*.38
-   c.save();c.beginPath();c.rect(-w,rim,w*.99,h);c.rect(lx,ly,lw,lh);c.clip();drawBody();c.restore()
-   if(o.sink<.999){c.save();c.beginPath();c.rect(-w,-h*1.6,w*2,h*1.6+rim);c.rect(lx,ly,lw,lh);c.clip('evenodd');c.translate(0,o.sink*h*.55);c.scale(1-o.sink*.5,1);drawBody();c.restore()}
-  }else if(o.dig>0){ // on its way into the ground or out of it: only what is above the snow shows
+  if(o.dig>0){ // on its way into the ground or out of it: only what is above the snow shows
    if(o.dig<.999){c.save();c.beginPath();c.rect(-w,-h*1.6,w*2,h*1.6+4);c.clip();c.translate(0,o.dig*h*.96);drawBody();c.restore()}
   }else drawBody()
   // the Sovereign eases out of her idle into a cast and back, so neither end jumps

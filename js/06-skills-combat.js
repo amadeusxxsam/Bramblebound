@@ -751,8 +751,9 @@ function onTurnStartDrop2(u) {
   }
 
   // Mind Control (ID 69): enemy forced to shoot ally (or self-misfire in 1v1)
-  if (u.mindControl > 0) {
-    u.mindControl = 0;
+  if (u.mindControl > 0 && (u.npc || u.kit && mode !== 14)) { u.mindControl--; charmStart(u); return false; } // it acts by itself, for the other side: 06l-targets.js
+  if (u.mindControl > 0) { // another player
+    u.mindControl--;
     const allies = alive().filter(a => a.team === u.team && a !== u);
     if (allies.length) {
       const target = allies[0];
@@ -912,14 +913,14 @@ function runMinionsFor(u) {
           for (const f of liveFoes) {
             damage(f, Math.max(4, mitigateDef(dmg, f.def)), u);
             f.wither = 2;
-            spawnSparks(f.x, f.y - 42, m.mDef.col, 10, 220);
+            spawnSparks(...centerOf(f), m.mDef.col, 10, 220);
           }
         } else if (tgt) {
           const pierce = sk.type === 'pierce_shot' || sk.type === 'crit_pierce';
           const isCrit = sk.type === 'crit_pierce' && rand() < 0.55;
           const dealt = Math.max(4, mitigateDef(dmg * (isCrit ? 1.55 : 1), tgt.def, pierce));
           damage(tgt, dealt, u, { crit: isCrit });
-          spawnSparks(tgt.x, tgt.y - 44, m.mDef.col, 12, 240);
+          spawnSparks(...centerOf(tgt), m.mDef.col, 12, 240);
           if (sk.type === 'burn_shot') { tgt.scorch = true; tgt.poison = Math.max(tgt.poison || 0, 2); tgt.dot = Math.max(tgt.dot || 0, Math.ceil(m.atk * 0.35)); }
           if (sk.type === 'poison_shot') { tgt.scorch = false; tgt.poison = Math.max(tgt.poison || 0, 2); tgt.dot = Math.max(tgt.dot || 0, Math.ceil(m.atk * 0.35)); }
           if (sk.type === 'frost_shot') { tgt.at += 28; }
@@ -981,7 +982,7 @@ function runMinionsFor(u) {
           scheduleBeat(0.24 + s * spacing, () => {
             if (m.hp <= 0 || tgt.hp <= 0) return;
             m.dir = tgt.x >= m.x ? 1 : -1;
-            const aimAng = Math.atan2((tgt.y - 56) - (m.y - 68), tgt.x - m.x);
+            const aimAng = Math.atan2(centerOf(tgt)[1] - (m.y - 68), centerOf(tgt)[0] - m.x);
             m.aimAng = aimAng; m.recoil = 1.0; m.vibe = 0.28; m.fireAnim = 0.78;
             if (!m.firePhase) m.firePhase = 0;
             const mx = m.x + cos(aimAng) * 46, my = m.y - 68 + sin(aimAng) * 46;
@@ -991,14 +992,14 @@ function runMinionsFor(u) {
             spawnSparks(mx, my, '#ffbe42', 8, 290);
             chime('shot');
             B.shake = Math.max(B.shake, 4.5);
-            const tx = tgt.x + (rand() - 0.5) * 16, ty = tgt.y - 54 + (rand() - 0.5) * 16;
+            const [tcx, tcy] = centerOf(tgt), tx = tcx + (rand() - 0.5) * 16, ty = tcy + (rand() - 0.5) * 16;
             if (s === 0) setCam({ x: (m.x + tgt.x) * 0.5, y: 458, zoom: 0.82, speed: 3.6, life: shots * spacing + 0.95 });
             B.showers.push({
               kind: 'turret_fire', x0: mx, y0: my, tx, ty, delay: 0, dur: 0.18, t: 0, hit: false,
               onImpact: () => {
                 if (tgt.hp <= 0) return;
                 B.watch = tgt.x;
-                if (s === shots - 1) setCam({ x: tgt.x, y: clamp(tgt.y - 45, 420, 760), zoom: 0.91, tilt: m.dir * 0.010, speed: 4.0, life: 0.78 });
+                if (s === shots - 1) setCam({ x: tgt.x, y: clamp(centerOf(tgt)[1] + 9, 420, 760), zoom: 0.91, tilt: m.dir * 0.010, speed: 4.0, life: 0.78 });
                 damage(tgt, perShot);
                 tgt.vibe = 0.28;
                 B.camPunch = Math.max(B.camPunch || 0, 0.035);
@@ -1041,8 +1042,8 @@ function runMinionsFor(u) {
           const diveX = clamp(tgt.x + side * 68, 55, worldW() - 55);
           const diveDist = Math.abs(diveX - m.x);
           flyLead = clamp(diveDist / 660, 0.28, 0.62);
-          m.flyTarget = { x: diveX, hoverY: 86, speed: Math.max(560, diveDist / flyLead) };
-          setCam({ x: (m.x + tgt.x) * 0.5, y: clamp(tgt.y - 58, 405, 760), zoom: 0.91, speed: 4.4, life: flyLead + 0.92, followFn: () => m.hp > 0 ? { x: m._drawX ?? m.x, y: clamp((m._drawY ?? (m.y - 90)) + 20, 390, 760) } : null });
+          m.flyTarget = { x: diveX, hoverY: Math.max(86, floorAt(diveX) - centerOf(tgt)[1]), speed: Math.max(560, diveDist / flyLead) };
+          setCam({ x: (m.x + tgt.x) * 0.5, y: clamp(centerOf(tgt)[1] - 4, 405, 760), zoom: 0.91, speed: 4.4, life: flyLead + 0.92, followFn: () => m.hp > 0 ? { x: m._drawX ?? m.x, y: clamp((m._drawY ?? (m.y - 90)) + 20, 390, 760) } : null });
         } else {
           // Wander to a lively new aerial perch before firing twin leaf darts!
           const wanderX = clamp(m.x + (rand() - 0.5) * 340 + (tgt.x - m.x) * 0.16, 85, worldW() - 85);
@@ -1059,15 +1060,15 @@ function runMinionsFor(u) {
           const oy = m._drawY != null ? m._drawY : (m.y - 96);
           if (doMeleeDive) {
             B.watch = tgt.x;
-            setCam({ x: tgt.x, y: clamp(tgt.y - 48, 415, 760), zoom: 0.93, tilt: m.dir * 0.011, speed: 4.4, life: 0.84 });
+            setCam({ x: tgt.x, y: clamp(centerOf(tgt)[1] + 6, 415, 760), zoom: 0.93, tilt: m.dir * 0.011, speed: 4.4, life: 0.84 });
             B.auras.push({ kind: 'sprite_slash', u: tgt, dir: m.dir, life: 0.46, max: 0.46 });
             damage(tgt, Math.round(dmg * 1.15));
             tgt.vibe = 0.42;
             B.camPunch = Math.max(B.camPunch || 0, 0.055);
             B.shake = Math.max(B.shake, 7);
-            B.fx.push({ ring: 118, life: 0.36, max: 0.36, x: tgt.x, y: tgt.y - 54, col: '#6effb8', vx: 0, vy: 0 });
-            spawnSparks(tgt.x, tgt.y - 54, '#8effc4', 22, 420);
-            spawnSparks(tgt.x, tgt.y - 54, '#ffe875', 14, 340);
+            B.fx.push({ ring: 118, life: 0.36, max: 0.36, x: centerOf(tgt)[0], y: centerOf(tgt)[1], col: '#6effb8', vx: 0, vy: 0 });
+            spawnSparks(...centerOf(tgt), '#8effc4', 22, 420);
+            spawnSparks(...centerOf(tgt), '#ffe875', 14, 340);
             chime('hit');
             // Dart back to a fresh elevated aerial spot after slashing!
             scheduleBeat(0.24, () => {
@@ -1078,14 +1079,14 @@ function runMinionsFor(u) {
           } else {
             const perLeaf = Math.max(2, Math.round(dmg / 2));
             for (let k = 0; k < 2; k++) {
-              const tx = tgt.x, ty = tgt.y - 54 + (k ? -12 : 12);
+              const tx = centerOf(tgt)[0], ty = centerOf(tgt)[1] + (k ? -12 : 12);
               B.showers.push({
                 kind: 'leaf', x0: ox + m.dir * 20, y0: oy + (k ? -10 : 10), tx, ty,
                 delay: 0.08 + k * 0.14, dur: 0.28, t: 0, hit: false,
                 onImpact: () => {
                   if (tgt.hp <= 0) return;
                   B.watch = tgt.x;
-                  if (k === 0) setCam({ x: tgt.x, y: clamp(tgt.y - 45, 420, 760), zoom: 0.91, speed: 3.8, life: 0.80 });
+                  if (k === 0) setCam({ x: tgt.x, y: clamp(centerOf(tgt)[1] + 9, 420, 760), zoom: 0.91, speed: 3.8, life: 0.80 });
                   damage(tgt, perLeaf);
                   tgt.vibe = 0.25;
                   spawnSparks(tx, ty, '#7effb8', 12, 300);
@@ -1148,8 +1149,8 @@ function runMinionsFor(u) {
             const diveX = clamp(tgt.x + side * 74, 55, worldW() - 55);
             const diveDist = Math.abs(diveX - m.x);
             flyLead = clamp(diveDist / 680, 0.28, 0.65);
-            m.flyTarget = { x: diveX, hoverY: 88, speed: Math.max(580, diveDist / flyLead) };
-            setCam({ x: (m.x + tgt.x) * 0.5, y: clamp(tgt.y - 60, 405, 760), zoom: 0.90, speed: 4.5, life: flyLead + 0.95, followFn: () => m.hp > 0 ? { x: m._drawX ?? m.x, y: clamp((m._drawY ?? (m.y - 90)) + 20, 390, 760) } : null });
+            m.flyTarget = { x: diveX, hoverY: Math.max(88, floorAt(diveX) - centerOf(tgt)[1]), speed: Math.max(580, diveDist / flyLead) };
+            setCam({ x: (m.x + tgt.x) * 0.5, y: clamp(centerOf(tgt)[1] - 6, 405, 760), zoom: 0.90, speed: 4.5, life: flyLead + 0.95, followFn: () => m.hp > 0 ? { x: m._drawX ?? m.x, y: clamp((m._drawY ?? (m.y - 90)) + 20, 390, 760) } : null });
           } else {
             // Wander to a lively new aerial vantage point before firing!
             const wanderX = clamp(m.x + (rand() - 0.5) * 340 + (tgt.x - m.x) * 0.18, 85, worldW() - 85);
@@ -1169,7 +1170,7 @@ function runMinionsFor(u) {
           const mx = m.kind === 'hollow' ? (ox + m.dir * 52) : (ox + m.dir * 26);
           const my = m.kind === 'hollow' ? (oy + 6) : oy;
           B.watch = (mx + tgt.x) * 0.5;
-          setCam({ x: tgt.x, y: clamp(tgt.y - 48, 415, 760), zoom: 0.93, tilt: m.dir * 0.012, speed: 4.4, life: 0.88 });
+          setCam({ x: tgt.x, y: clamp(centerOf(tgt)[1] + 6, 415, 760), zoom: 0.93, tilt: m.dir * 0.012, speed: 4.4, life: 0.88 });
           if (m.kind === 'hollow' && doMeleeDive) {
             // Crisp spectral aerial melee dive-slash!
             B.auras.push({ kind: 'hollow_slash', u: tgt, dir: m.dir, life: 0.46, max: 0.46 });
@@ -1177,9 +1178,9 @@ function runMinionsFor(u) {
             tgt.vibe = 0.48;
             B.camPunch = Math.max(B.camPunch || 0, 0.065);
             B.shake = Math.max(B.shake, 9);
-            B.fx.push({ ring: 132, life: 0.38, max: 0.38, x: tgt.x, y: tgt.y - 54, col: '#6ce8ff', vx: 0, vy: 0 });
-            spawnSparks(tgt.x, tgt.y - 54, '#9ef6ff', 26, 440);
-            burst(tgt.x, tgt.y - 54, '#38b6ff', 18);
+            B.fx.push({ ring: 132, life: 0.38, max: 0.38, x: centerOf(tgt)[0], y: centerOf(tgt)[1], col: '#6ce8ff', vx: 0, vy: 0 });
+            spawnSparks(...centerOf(tgt), '#9ef6ff', 26, 440);
+            burst(...centerOf(tgt), '#38b6ff', 18);
             chime('shot');
             // Dart back to a fresh elevated aerial perch after slashing!
             scheduleBeat(0.24, () => {
@@ -1188,26 +1189,26 @@ function runMinionsFor(u) {
               m.flyTarget = { x: retreatX, hoverY: 120 + rand() * 75, speed: 560 };
             });
           } else if (m.kind === 'hollow') {
-            B.beams.push({ kind: 'hollow_beam', x1: mx, y1: my, x2: tgt.x, y2: tgt.y - 52, col: '#38b6ff', w: 14, life: 0.48, max: 0.48 });
+            B.beams.push({ kind: 'hollow_beam', x1: mx, y1: my, x2: centerOf(tgt)[0], y2: centerOf(tgt)[1], col: '#38b6ff', w: 14, life: 0.48, max: 0.48 });
             B.fx.push({ ring: 54, life: 0.28, max: 0.28, x: mx, y: my, col: '#4cc8ff', vx: 0, vy: 0 });
             spawnSparks(mx, my, '#7ce4ff', 14, 240);
             damage(tgt, dmg);
             tgt.vibe = 0.34;
             B.camPunch = Math.max(B.camPunch || 0, 0.05);
             B.shake = Math.max(B.shake, 7);
-            B.fx.push({ ring: 118, life: 0.40, max: 0.40, x: tgt.x, y: tgt.y - 52, col: '#38b6ff', vx: 0, vy: 0 });
-            spawnSparks(tgt.x, tgt.y - 52, '#5cd6ff', 22, 380);
-            burst(tgt.x, tgt.y - 52, '#38b6ff', 16);
-            burst(tgt.x, tgt.y - 52, '#9c6eff', 10);
+            B.fx.push({ ring: 118, life: 0.40, max: 0.40, x: centerOf(tgt)[0], y: centerOf(tgt)[1], col: '#38b6ff', vx: 0, vy: 0 });
+            spawnSparks(...centerOf(tgt), '#5cd6ff', 22, 380);
+            burst(...centerOf(tgt), '#38b6ff', 16);
+            burst(...centerOf(tgt), '#9c6eff', 10);
           } else {
-            B.beams.push({ x1: mx, y1: my, x2: tgt.x, y2: tgt.y - 52, col: '#c57cff', w: 8, life: 0.42, max: 0.42 });
+            B.beams.push({ x1: mx, y1: my, x2: centerOf(tgt)[0], y2: centerOf(tgt)[1], col: '#c57cff', w: 8, life: 0.42, max: 0.42 });
             spawnSparks(mx, my, '#d88aff', 10, 240);
             damage(tgt, dmg);
             tgt.vibe = 0.28;
             B.camPunch = Math.max(B.camPunch || 0, 0.04);
             B.shake = Math.max(B.shake, 5);
-            spawnSparks(tgt.x, tgt.y - 52, '#d88aff', 16, 320);
-            burst(tgt.x, tgt.y - 52, '#c57cff', 14);
+            spawnSparks(...centerOf(tgt), '#d88aff', 16, 320);
+            burst(...centerOf(tgt), '#c57cff', 14);
           }
           chime('hit');
         });
@@ -1244,10 +1245,10 @@ function detonateKamikaze(m, wasHitByEnemy) {
     label(m, '💥 CLUSTER!', '#ffde63');
     for (const v of foes) {
       const shrap = Math.round(m.atk * (0.55 + 0.10 * m.rank));
-      B.beams.push({ x1: m.x, y1: m.y - 35, x2: v.x, y2: v.y - 48, col: '#ffae38', w: 5, life: 0.42, max: 0.42 });
+      B.beams.push({ x1: m.x, y1: m.y - 35, x2: centerOf(v)[0], y2: centerOf(v)[1], col: '#ffae38', w: 5, life: 0.42, max: 0.42 });
       damage(v, shrap);
-      emit8(21, v.x, v.y - 45, 200, 0.58);
-      burst(v.x, v.y - 45, '#ff8d29', 16);
+      emit8(21, ...centerOf(v), 200, 0.58);
+      burst(...centerOf(v), '#ff8d29', 16);
     }
   }
   if (!B.immovable) crack7(m.x, 76, 36);
@@ -1255,23 +1256,32 @@ function detonateKamikaze(m, wasHitByEnemy) {
 
 // Splash damage vs minions (handles Kamikaze R2 explode-on-hit, R3+ dodge, and Dark Pact death-explosion)
 function hitMinionsAt(x, y, rad, dmg, attacker) {
-  if (!B || !B.minions || !B.minions.length) return;
+  if (!B || !B.minions || !B.minions.length || attacker._self) return;
   for (const m of B.minions.slice()) {
     if (m.hp <= 0 || m.team === attacker.team) continue;
-    if (Math.hypot(m.x - x, m.y - y) > rad + 42) continue;
+    const [cx, cy] = minionMid(m);
+    if (Math.hypot(cx - x, cy - y) <= rad + 42) hurtMinion(m, dmg, attacker);
+  }
+  B.minions = B.minions.filter(m => m.hp > 0);
+}
+// Every blow against a minion, whether a blast caught it or a claw was meant for it
+function hurtMinion(m, dmg, attacker) {
+  if (m.hp <= 0) return;
+  {
     // Kamikaze Beetle Rank 3+: always dodges enemy shots!
     if (m.kind === 'kamikaze' && m.dodgesAll) {
       m.x = clamp(m.x + m.dir * 38, 30, worldW() - 30);
       m.y = floorAt(m.x);
       emit8(32, m.x, m.y - 32, 160, 0.50);
       label(m, 'DODGE!', '#7effc4');
-      continue;
+      return;
     }
     // Kamikaze Beetle Rank 2: explodes immediately + cluster shrapnel if hit!
     if (m.kind === 'kamikaze' && m.rank === 2) {
       detonateKamikaze(m, true);
-      continue;
+      return;
     }
+    dmg = Math.max(1, dmg);
     m.hp = Math.max(0, m.hp - Math.round(dmg));
     m.hit = 1;
     popNum(m, 'hurt', Math.round(dmg), attacker);
@@ -2885,9 +2895,10 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
   }
   if (rawId === 69) { // Mind Control (Layered 2-GIF Choreography: Hypnotic Vortex + Marionette Cross-Bar & Strings!)
     if (foeNear) {
-      foeNear.mindControl = 1;
+      const long = r >= 5 && rand() < 0.3; // the last rank sometimes holds the mind for a second turn
+      foeNear.mindControl = long ? 2 : 1; foeNear.mcTeam = u.team;
       foeNear.mcMult = 0.85 + 0.10 * r;
-      const fx = foeNear.x, fy = foeNear.y;
+      const fx = centerOf(foeNear)[0], fy = centerOf(foeNear)[1] + 64;
       B.watch = fx;
       B.waitHold = Math.max(B.waitHold || 0.48, 1.85);
       setCam({ x: fx, y: 462, zoom: 0.96, dim: 0.56, dimCol: '#12041c', lightX: fx, lightY: fy - 75, lightR: 320, lightCol: '#ff5ce877', speed: 6, life: 1.75 });
@@ -2900,7 +2911,7 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
         pulseFlash(0.22, '#f5b8ff');
         spawnSparks(fx, fy - 68, '#ff85f0', 26, 360);
         spawnSparks(fx, fy - 68, '#b866ff', 18, 280);
-        label(foeNear, 'MIND CONTROLLED!', '#ff85f0');
+        label(foeNear, long ? 'MIND CONTROLLED for 2 turns!' : 'MIND CONTROLLED!', '#ff85f0');
         B.shake = 8; chime('hit');
       });
     }
@@ -3028,17 +3039,17 @@ function executeDrop2Skill(u, rawId, r, _afterIntro = false) {
           const my = oy + 6;
           B.watch = (mx + t.x) * 0.5;
           const dmg = Math.round(m.atk * (0.75 + 0.18 * r));
-          B.beams.push({ kind: 'hollow_beam', x1: mx, y1: my, x2: t.x, y2: t.y - 52, col: '#38b6ff', w: 15, life: 0.52, max: 0.52 });
+          B.beams.push({ kind: 'hollow_beam', x1: mx, y1: my, x2: centerOf(t)[0], y2: centerOf(t)[1], col: '#38b6ff', w: 15, life: 0.52, max: 0.52 });
           B.fx.push({ ring: 58, life: 0.30, max: 0.30, x: mx, y: my, col: '#4cc8ff', vx: 0, vy: 0 });
           spawnSparks(mx, my, '#7ce4ff', 16, 260);
           damage(t, dmg);
           t.vibe = 0.42;
           B.camPunch = Math.max(B.camPunch || 0, 0.028);
           B.camTiltKick = (k % 2 ? 1 : -1) * 0.006;
-          B.fx.push({ ring: 132, life: 0.44, max: 0.44, x: t.x, y: t.y - 52, col: '#38b6ff', vx: 0, vy: 0 });
-          spawnSparks(t.x, t.y - 52, '#5cd6ff', 26, 400);
-          burst(t.x, t.y - 52, '#38b6ff', 18);
-          burst(t.x, t.y - 52, '#9c6eff', 12);
+          B.fx.push({ ring: 132, life: 0.44, max: 0.44, x: centerOf(t)[0], y: centerOf(t)[1], col: '#38b6ff', vx: 0, vy: 0 });
+          spawnSparks(...centerOf(t), '#5cd6ff', 26, 400);
+          burst(...centerOf(t), '#38b6ff', 18);
+          burst(...centerOf(t), '#9c6eff', 12);
           B.shake = 12; chime('hit');
         });
       });
@@ -4783,7 +4794,7 @@ function drawDrop2Overlay(u) {
       }
     } else if (a.kind === 'sprite_slash') {
       const sp = 1 - p;
-      const sx = a.u.x, sy = a.u.y - 54;
+      const [sx, sy] = centerOf(a.u);
       const sdir = a.dir || 1;
       ctx.save();
       ctx.translate(sx, sy);
@@ -4808,7 +4819,7 @@ function drawDrop2Overlay(u) {
       ctx.restore();
     } else if (a.kind === 'hollow_slash') {
       const sp = 1 - p;
-      const sx = a.u.x, sy = a.u.y - 54;
+      const [sx, sy] = centerOf(a.u);
       const sdir = a.dir || 1;
       ctx.save();
       ctx.translate(sx, sy);
@@ -6144,6 +6155,7 @@ function spawnBiome1Summon(owner, typeId, prefX) {
   if (typeof ENEMY_3STATE !== 'undefined' && ENEMY_3STATE[typeId]?.flying) {
     m.flyAlt = 24 + rand() * 32;
   }
+  if (owner._charm || owner._ally) allyJoin(m, owner);
   B.units.push(m);
   B.orderCache = null;
   burst(sx, floorAt(sx) - 36, typeId >= 60 ? '#dff4ff' : '#8eff7a', 26);
@@ -7285,8 +7297,8 @@ function stepBiome1Act(dt) {
           B.zoomVel = (B.zoomVel || 0) + 0.34;
           triggerHitstop(56);
           b1Sfx('dash_hit');
-          burst(act.target.x, act.target.y - 44, '#ffd25c', 32);
-          B.fx.push({ ring: 102, life: 0.36, max: 0.36, x: act.target.x, y: act.target.y - 44, col: '#ffd25c', vx: 0, vy: 0 });
+          burst(...unitCenter(act.target), '#ffd25c', 32);
+          B.fx.push({ ring: 102, life: 0.36, max: 0.36, x: unitCenter(act.target)[0], y: unitCenter(act.target)[1], col: '#ffd25c', vx: 0, vy: 0 });
           const pushX = clamp(act.target.x - act.side * 46, 34, worldW() - 34);
           if (!isLavaAt(pushX)) { act.target.x = pushX; act.target.y = floorAt(pushX); }
           label(act.target, '💥 Rammed!', '#ffd25c', true);
@@ -7363,8 +7375,8 @@ function stepBiome1Act(dt) {
           B.shake = S.fx ? 11 : 0;
           triggerHitstop(44);
           if (u.type === 49) b2Sfx('bone_hit'); else if (u.type === 63) b2Sfx('chomp'); else b1Sfx('sting');
-          burst(act.target.x, act.target.y - 56, u.type === 49 || u.type === 63 ? '#d3f6ff' : '#9cff5c', 26);
-          B.fx.push({ ring: 84, life: 0.36, max: 0.36, x: act.target.x, y: act.target.y - 56, col: u.type === 49 || u.type === 63 ? '#d3f6ff' : '#a8ff5c', vx: 0, vy: 0 });
+          burst(...unitCenter(act.target), u.type === 49 || u.type === 63 ? '#d3f6ff' : '#9cff5c', 26);
+          B.fx.push({ ring: 84, life: 0.36, max: 0.36, x: unitCenter(act.target)[0], y: unitCenter(act.target)[1], col: u.type === 49 || u.type === 63 ? '#d3f6ff' : '#a8ff5c', vx: 0, vy: 0 });
           label(act.target, u.type === 63 ? 'Silent Swoop!' : u.type === 49 ? '🦴 Bone Lance!' : u.type === 37 ? '☠ Sunlance!' : '☠ Briar Sting!', u.type === 49 ? '#d3f6ff' : u.type === 37 || u.type === 63 ? '#ffda4a' : '#a8ff64', true);
         }
       }
@@ -7469,7 +7481,7 @@ function stepBiome1Act(dt) {
           act.target.dot = Math.max(act.target.dot || 0, Math.max(8, Math.round(u.atk * 0.18)));
           B.shake = S.fx ? 12 : 0;
           triggerHitstop(42);
-          burst(act.target.x, act.target.y - 44, '#78ffe8', 24);
+          burst(...unitCenter(act.target), '#78ffe8', 24);
           label(act.target, '🕷️ Spider Bite −' + dmg, '#78ffe8', true);
           b2Sfx('bone_hit');
         }

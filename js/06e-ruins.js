@@ -27,6 +27,30 @@ function r4Props(slot) {
 function r4Near(u, slot, reach) {
   return r4Props(slot).filter(o => Math.abs(o.x - u.x) < reach).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0] || null;
 }
+// The mortar only travels to a stone that stands well away from it. Of those it takes the nearest that is not right on top of its target.
+const R4_FAR = 450;
+function r4FarStone(u, hero) {
+  const far = r4Props(R4_SLOT.obelisk).filter(o => Math.abs(o.x - u.x) >= R4_FAR).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x));
+  return far.find(o => !hero || Math.abs(o.x - hero.x) > 260) || far[0] || null;
+}
+const r4Soft = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
+// The Wisp-Monk in thin bands: the urn stands still, the spirit above its rim sways like smoke. sink 0..1 lets it flow down into the urn,
+// the lowest part first, narrower and fainter as it goes. The raised lid at the left stays outside.
+function wispBody(c, im, w, h, footY, t, sink) {
+  const W = im.naturalWidth, H = im.naturalHeight, RIM = 0.5, LID = [0.12, 0.27], N = 34, base = c.globalAlpha, top = -h * footY, mouth = -0.23 * w, amp = h * 0.017 * (1 - r4Soft(sink * 2.5));
+  const band = (u0, u1, v0, v1, x, y0, y1, k) => c.drawImage(im, u0 * W, v0 * H, (u1 - u0) * W, (v1 - v0) * H, x, y0, (u1 - u0) * w * k, y1 - y0 + 0.4);
+  const gone = v => r4Soft(sink * 1.7 - (1 - v / RIM) * 0.7), at = v => top + h * (v + (RIM - v) * gone(v));
+  for (let i = 0; i < N; i++) {
+    const v0 = i / N * RIM, v1 = (i + 1) / N * RIM, k = 1 - (v0 + v1) / 2 / RIM, g = gone((v0 + v1) / 2);
+    const dx = amp * Math.pow(k, 1.2) * (Math.sin(t * 1.5 - k * 2.2) + 0.35 * Math.sin(t * 2.6 - k * 4.1)), lid = v1 > LID[0];
+    if (!sink) { band(0, 1, v0, v1, -w / 2 + dx, top + v0 * h, top + v1 * h, 1); continue; }
+    if (lid) band(0, LID[1], v0, v1, -w / 2 + dx, top + v0 * h, top + v1 * h, 1);
+    const a = 1 - r4Soft((g - 0.5) / 0.5); if (a < 0.01) continue;
+    const u0 = lid ? LID[1] : 0, slim = 1 - 0.82 * g, X = (u0 - 0.5) * w;
+    c.globalAlpha = base * a; band(u0, 1, v0, v1, mouth + (X - mouth) * slim + dx + Math.sin(k * 6 + t * 7) * 30 * g * (1 - g), at(v0), at(v1), slim); c.globalAlpha = base;
+  }
+  c.drawImage(im, 0, RIM * H, W, H * (1 - RIM), -w / 2, top + RIM * h, w, h * (1 - RIM));
+}
 // height of a point on a prop: 0 is its foot, 1 the top of its cell
 function r4PropY(o, k) { return floorAt(o.x) - o.w * r4Scale(o.slot) * k; }
 
@@ -44,7 +68,15 @@ function r4PlaceProps(layout) {
   };
   for (const u of B.units || []) {
     if (u.type === 47 || u.type === 51 || u.type === 52) ensure(u, R4_SLOT.brazier, 520, 1);
-    if (u.type === 48) ensure(u, R4_SLOT.obelisk, 640, 1);
+    if (u.type === 48) { // one stone at its side, and one far off to travel to
+      ensure(u, R4_SLOT.obelisk, 300, 1);
+      const gap = o => Math.abs(o.x - u.x);
+      if (!layout.some(o => o.slot === R4_SLOT.obelisk && gap(o) >= 760 && gap(o) <= 1500)) {
+        const spot = layout.filter(o => !keep.includes(o.slot) && gap(o) >= 760 && gap(o) <= 1500).sort((a, b) => gap(a) - gap(b))[0];
+        if (spot) { spot.slot = R4_SLOT.obelisk; spot.w = Math.max(spot.w, 150); }
+        else layout.push({ x: clamp(u.x + (u.x > worldW() / 2 ? -860 : 860), 90, worldW() - 90), w: 150, slot: R4_SLOT.obelisk, j: 3, uprooted: false });
+      }
+    }
     if (u.type === 53) ensure(u, R4_SLOT.column, 380, 2);
     if (u.type === 46) { ensure(u, R4_SLOT.obelisk, 900, 2); ensure(u, R4_SLOT.orb, 900, 1); }
   }
@@ -98,6 +130,7 @@ function r4Piece(slot, sx, sy, x, y, size, ang, im = BIOME_PROP_ARTS[3]) {
 }
 
 /* ---------- Planning ---------- */
+const R4_CLOSE = 560; // measured between the middles, and the Crusher alone is some 300 wide
 function r4Plan(u) {
   const hero = closest(u);
   if (!hero || !B.aiIntent) return;
@@ -119,7 +152,7 @@ function r4Plan(u) {
       if (ready('stones') && r4Near(u, R4_SLOT.brazier, 620)) set('r4_stones', '🔥 EMBER STONES', '#7ff4ff', 'ult');
       break;
     case 48:
-      if (ready('phase') && r4Near(u, R4_SLOT.obelisk, 900)) set('r4_phase', '🗿 OBELISK PHASE', '#74f4ff', 'ult');
+      if (ready('phase') && r4FarStone(u, hero)) set('r4_phase', '🗿 OBELISK PHASE', '#74f4ff', 'ult');
       break;
     case 50:
       if (ready('pounce')) set('r4_pounce', '🪲 TOMB POUNCE', '#9ff8ff');
@@ -135,7 +168,9 @@ function r4Plan(u) {
       break;
     }
     case 53:
-      if (ready('hurl') && r4Near(u, R4_SLOT.column, 420) && turns % 2 === 1) set('r4_hurl', '🏛️ PILLAR HURL', '#d8f0e0', 'ult');
+      // close by it brings its fists down; a pillar is only thrown at someone far enough away
+      if (dist < R4_CLOSE) set('r4_quake', ready('quake') ? '💥 GROUND BREAKER' : '🏛️ MONOLITH SLAM', '#8ef4ff', ready('quake') ? 'ult' : 'heavy');
+      else if (ready('hurl') && r4Near(u, R4_SLOT.column, 420) && turns % 2 === 1) set('r4_hurl', '🏛️ PILLAR HURL', '#d8f0e0', 'ult');
       else if (ready('quake')) set('r4_quake', '💥 GROUND BREAKER', '#8ef4ff', 'ult');
       break;
   }
@@ -148,10 +183,15 @@ function r4Hit(u, t, mul, tag, col) {
   damage(t, Math.max(12, Math.round(mitigateDef(u.atk * mul, def))), u);
   label(t, tag, col, true);
   if (isB5(u)) col = '#cfeaf8'; // cold blows are cold, whatever the name of the move is coloured
-  burst(t.x, t.y - 48, col, isB5(u) ? 10 : 22);
-  if (!isB5(u)) B.fx.push({ ring: 90, life: 0.34, max: 0.34, x: t.x, y: t.y - 48, col, vx: 0, vy: 0 });
+  const [mx, my] = unitCenter(t);
+  burst(mx, my, col, isB5(u) ? 10 : 22);
+  if (!isB5(u)) B.fx.push({ ring: 90, life: 0.34, max: 0.34, x: mx, y: my, col, vx: 0, vy: 0 });
   B.shake = S.fx ? 12 : 0;
   triggerHitstop(48);
+}
+// whoever else stands in the way of a blow that is not meant for one alone: minions beside their master, or the master beside them
+function r4Bystanders(u, hit, x, reach, mul) {
+  for (const t of [...enemies(u), ...foeMinions(u)]) if (t !== hit && t.hp > 0 && Math.abs(t.x - x) <= reach) damage(t, Math.max(8, Math.round(mitigateDef(u.atk * mul * 0.75, t.def || 0))), u);
 }
 function r4Knock(t, dir, dist) {
   let to = clamp(t.x + dir * dist, 40, worldW() - 40);
@@ -180,7 +220,7 @@ function r4Exec(u, intent) {
     return start({ kind: 'r4_stones', pot, toX: safeX(pot.x + from * 72) });
   }
   if (sk === 'r4_phase') {
-    const rock = r4Near(u, R4_SLOT.obelisk, 1000); if (!rock) return false;
+    const rock = r4FarStone(u, hero); if (!rock) return false;
     cd.phase = 3; say('🗿 Obelisk Phase!', '#74f4ff'); b2Sfx('warp');
     return start({ kind: 'r4_phase', rock, toX: safeX(rock.x + (hero.x >= rock.x ? 1 : -1) * 68) });
   }
@@ -208,7 +248,10 @@ function r4Exec(u, intent) {
     if (isLavaAt(landX)) landX = safeSpawnX(safeX(landX), 90, worldW() - 90);
     return start({ kind: 'r4_vase', landX, hops: 0 });
   }
-  if (sk === 'r4_quake') { cd.quake = 3; say('💥 Ground Breaker!', '#8ef4ff'); b4Pose(u, 'attack'); return start({ kind: 'r4_quake' }); }
+  if (sk === 'r4_quake') {
+    const small = (cd.quake || 0) > 0; if (!small) cd.quake = 3;
+    say(small ? '🏛️ Monolith Slam!' : '💥 Ground Breaker!', '#8ef4ff'); b4Pose(u, 'attack'); return start({ kind: 'r4_quake', small });
+  }
   if (sk === 'r4_hurl') {
     const col = r4Near(u, R4_SLOT.column, 520); if (!col) return false;
     cd.hurl = 3; say('🏛️ Pillar Hurl!', '#d8f0e0');
@@ -240,7 +283,7 @@ function r4Twirl(u, act, dur) {
 /* ---------- Playing a skill ---------- */
 function r4Step(act, dt) {
   const u = act.u, hero = act.target && act.target.hp > 0 ? act.target : closest(u);
-  const reset = () => { u._spin = 0; u._sink = 0; u._shrink = null; u._jumpY = 0; u._walking = false; u._twirl = 0; };
+  const reset = () => { u._spin = 0; u._sink = 0; u._shrink = null; u._jumpY = 0; u._crouch = 0; u._walking = false; u._twirl = 0; };
   const end = (hold = 0.45) => { reset(); B.b1Act = null; B.state = 'wait'; B.elapsed = 0; B.waitHold = hold; };
   if (!hero || u.hp <= 0) return end(0.2);
   const next = p => { act.phase = p; act.t = 0; };
@@ -273,7 +316,7 @@ function r4Step(act, dt) {
     if (act.wave) {
       const w = act.wave; w.t += dt;
       if (!w.hit && w.t * w.speed >= Math.abs(hero.x - w.x) - 40 && Math.abs(hero.x - w.x) <= w.reach) {
-        w.hit = true; r4Hit(u, hero, 1.45, '🦂 Crystal Coil!', '#78ffe8'); r4Knock(hero, w.dir, 70);
+        w.hit = true; r4Hit(u, hero, 1.45, '🦂 Crystal Coil!', '#78ffe8'); r4Bystanders(u, hero, hero.x, 260, 1.1); r4Knock(hero, w.dir, 70);
       }
     }
     if (act.t >= (u._bossAnimDur || 1.5) + 0.25 && (!act.wave || act.wave.hit || act.wave.t * act.wave.speed > worldW())) end(0.55);
@@ -376,7 +419,7 @@ function r4Step(act, dt) {
     return;
   }
   if (act.kind === 'r4_brew') {
-    u.kick = 0.8;
+    u.kick = 0.8 * r4Soft(act.t / 0.45) * (1 - r4Soft((act.t - 1.2) / 0.5));
     if (!act.done && act.t > 0.8) {
       act.done = true; b2Sfx('spirit_mend');
       for (const v of alive()) if (v.team === u.team) { heal(v, Math.round(v.max * 0.16)); label(v, '✚ Blessed +' + Math.round(v.max * 0.16), '#8dffd8'); burst(v.x, v.y - 60, '#8dffd8', 18); }
@@ -386,28 +429,31 @@ function r4Step(act, dt) {
   }
   if (act.kind === 'r4_vase') {
     if (act.phase === 'ready') { // the spirit pours itself into the urn
-      u._sink = clamp(act.t / 0.5, 0, 1);
-      if (act.t > 0.62) { next('hop'); act.fromX = u.x; b2Sfx('vase_hop'); }
+      u._sink = r4Soft(act.t / 0.8); u._crouch = 0.5 * r4Soft((act.t - 0.55) / 0.3);
+      if (act.t > 0.9) { next('hop'); act.fromX = u.x; b2Sfx('vase_hop'); }
       return;
     }
     if (act.phase === 'hop') {
       u._sink = 1;
-      const HOPS = 3, T = 0.34, p = clamp(act.t / T, 0, 1), a = act.fromX + (act.landX - act.fromX) * (act.hops / HOPS), b = act.fromX + (act.landX - act.fromX) * ((act.hops + 1) / HOPS);
-      place(a + (b - a) * p); u._jumpY = Math.sin(p * Math.PI) * (act.hops === 1 ? 210 : 90); u._spin = Math.sin(p * Math.PI) * 0.28 * (b >= a ? 1 : -1);
+      const HOPS = 3, T = 0.46, REST = 0.13, p = clamp((act.t - REST) / T, 0, 1), a = act.fromX + (act.landX - act.fromX) * (act.hops / HOPS), b = act.fromX + (act.landX - act.fromX) * ((act.hops + 1) / HOPS);
+      // it settles, pushes off, leans into the rise and straightens before it lands
+      const way = (b >= a ? 1 : -1) * u.dir; place(a + (b - a) * (p * 0.7 + r4Soft(p) * 0.3));
+      u._crouch = p > 0 ? 0.5 * (1 - r4Soft(p / 0.25)) : 0.5 + 0.5 * Math.sin(Math.PI * act.t / REST);
+      u._jumpY = 4 * p * (1 - p) * (act.hops === 1 ? 135 : 62); u._spin = Math.sin(p * Math.PI * 2) * (1 - p * 0.4) * 0.11 * way;
       if (p >= 1) {
         act.hops++; act.t = 0; u._jumpY = 0; u._spin = 0; b2Sfx('vase_hop'); burst(u.x, u.y - 8, '#8dffd8', 10);
         if (act.hops >= HOPS) { u.dir = hero.x >= u.x ? 1 : -1; next('rise'); b2Sfx('warp'); }
       }
       return;
     }
-    u._sink = 1 - clamp(act.t / 0.5, 0, 1);
-    if (act.t > 0.75) { u._sink = 0; r4Volley(u, hero, { b1Proj: 'dew', b1Scale: 42, dmgMul: 1.2, rad: 90, b1Effect: 'gravity_hex' }, [42, 50, 34, 60]); }
+    u._sink = 1 - r4Soft(act.t / 0.85); u._crouch = 0.5 * (1 - r4Soft(act.t / 0.35));
+    if (act.t > 1.05) { u._sink = 0; u._crouch = 0; r4Volley(u, hero, { b1Proj: 'dew', b1Scale: 42, dmgMul: 1.2, rad: 90, b1Effect: 'gravity_hex' }, [42, 50, 34, 60]); }
     return;
   }
   if (act.kind === 'r4_quake') {
     const x = point(0.86, 0.9)[0];
     if (!act.fired && act.t >= release) {
-      act.fired = true; act.wave = { x, t: 0, speed: 1400, reach: worldW(), both: true };
+      act.fired = true; act.wave = { x, t: 0, speed: 1400, reach: act.small ? 640 : worldW(), both: true };
       b2Sfx('quake4'); B.shake = S.fx ? 24 : 0; burst(x, floorAt(x) - 12, '#8ef4ff', 40);
       if (typeof spawnSmoke === 'function') for (let k = -6; k <= 6; k++) spawnSmoke(x + k * 24, floorAt(x) - 8, k * 52, -40, 24, 'rgba(160,154,132,0.55)', 0.8, 2.2);
     }
@@ -417,11 +463,11 @@ function r4Step(act, dt) {
       if (!w.hit && front >= Math.abs(hero.x - w.x) && Math.abs(hero.x - w.x) <= w.reach) {
         // full force close by; it has spent some of itself by the far end of the field
         const near = Math.abs(hero.x - w.x) <= 700;
-        w.hit = true; r4Hit(u, hero, near ? 1.3 : 0.8, '💥 Shockwave!', '#8ef4ff'); r4Knock(hero, hero.x >= w.x ? 1 : -1, near ? 110 : 45);
+        w.hit = true; r4Hit(u, hero, act.small ? 1.25 : near ? 1.3 : 0.8, act.small ? '🏛️ Monolith Slam!' : '💥 Shockwave!', '#8ef4ff'); r4Bystanders(u, hero, w.x, act.small ? 640 : 700, 1); r4Knock(hero, hero.x >= w.x ? 1 : -1, near ? 110 : 45);
       }
-      for (const o of B.propLayout || []) if (!o.uprooted && Math.abs(o.x - w.x) <= Math.min(front, 520)) r4Shatter(o, u, hero);
+      for (const o of B.propLayout || []) if (!o.uprooted && Math.abs(o.x - w.x) <= Math.min(front, act.small ? 170 : 520)) r4Shatter(o, u, hero);
     }
-    if (act.t >= (u._bossAnimDur || 1.25) + 0.7 && (!act.wave || act.wave.hit || act.wave.t * act.wave.speed > worldW())) end(0.55);
+    if (act.t >= (u._bossAnimDur || 1.25) + 0.7 && (!act.wave || act.wave.hit || act.wave.t * act.wave.speed > act.wave.reach)) end(0.55);
     return;
   }
   if (act.kind === 'r4_hurl') {
@@ -436,10 +482,11 @@ function r4Step(act, dt) {
       return;
     }
     const p = clamp(act.t / 0.66, 0, 1);
-    act.pos = [act.from[0] + (hero.x - act.from[0]) * p, act.from[1] + (hero.y - 40 - act.from[1]) * p - Math.sin(p * Math.PI) * 170];
+    const [hx, hy] = unitCenter(hero);
+    act.pos = [act.from[0] + (hx - act.from[0]) * p, act.from[1] + (hy - act.from[1]) * p - Math.sin(p * Math.PI) * 170];
     act.ang = u.dir * (p * 7 - 0.5);
     if (p >= 1) {
-      r4Hit(u, hero, 1.6, '🏛️ Pillar Strike!', '#d8f0e0'); r4Knock(hero, u.dir, 80); b2Sfx('quake4');
+      r4Hit(u, hero, 3, '🏛️ Pillar Strike!', '#d8f0e0'); r4Knock(hero, u.dir, 110); r4Bystanders(u, hero, hero.x, 150, 1.2); b2Sfx('quake4');
       act.col.uprooted = false; const x0 = act.col.x; act.col.x = hero.x; r4Shatter(act.col, u, null); act.col.x = x0;
       end(0.6);
     }
@@ -538,7 +585,7 @@ function r4DrawAct(t) {
       r4Glow(x0, y0, 20 + 60 * k, '#7ff4ffcc', k);
       for (let i = 0; i < 9; i++) { const q = i * 0.7 + t * 3, r = 130 * (1 - ((k + i * 0.11) % 1)); ctx.globalAlpha = k; fxDot(x0 + Math.cos(q) * r, y0 + Math.sin(q) * r, 4, 4, '#dffcff'); }
     } else {
-      const a = Math.min(1, act.beam / 0.1) * clamp((0.85 - act.beam) / 0.2, 0, 1), x1 = hero.x, y1 = hero.y - 56, p = Math.min(1, act.beam / 0.16);
+      const a = Math.min(1, act.beam / 0.1) * clamp((0.85 - act.beam) / 0.2, 0, 1), [x1, y1] = unitCenter(hero), p = Math.min(1, act.beam / 0.16);
       const ex = x0 + (x1 - x0) * p, ey = y0 + (y1 - y0) * p, len = Math.hypot(ex - x0, ey - y0), ang = Math.atan2(ey - y0, ex - x0);
       ctx.save(); ctx.translate(x0, y0); ctx.rotate(ang);
       for (const [h, al, c] of [[70, 0.2, '#38c8e8'], [36, 0.45, '#6ef2ff'], [13, 0.95, '#f4ffff']]) {
@@ -624,7 +671,7 @@ function r4DrawAct(t) {
   if (act.kind === 'r4_vase') {
     const mouth = point(0.27, 0.5);
     if (act.phase !== 'hop') {
-      const k = act.phase === 'ready' ? clamp(act.t / 0.5, 0, 1) : 1 - clamp(act.t / 0.75, 0, 1);
+      const k = act.phase === 'ready' ? r4Soft(act.t / 0.6) : 1 - r4Soft(act.t / 1);
       for (let i = 0; i < 16; i++) { const p = (t * 1.3 + i / 16) % 1, q = i * 1.9 + p * 7, r = 82 * (act.phase === 'ready' ? 1 - p : p); ctx.globalAlpha = 0.9 * k; fxDot(mouth[0] + Math.cos(q) * r, mouth[1] - 40 * (act.phase === 'ready' ? 1 - p : p) + Math.sin(q) * r * 0.4, 5, 5, '#b8ffe8'); }
       r4Glow(mouth[0], mouth[1], 60, '#8dffd8cc', 0.4 + k * 0.5);
     } else { const [gx, gy] = point(0.27, 0.62); r4Glow(gx, gy, 46, '#8dffd8cc', 0.45); }

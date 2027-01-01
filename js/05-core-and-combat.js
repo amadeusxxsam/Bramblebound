@@ -422,8 +422,9 @@ function frame(now){
 home();requestAnimationFrame(frame)
 
 
-const worldW=()=>(B&&B.W)||1920,floorAt=x=>B.h[clamp(Math.round(x),0,worldW()-1)],alive=()=>B.units.filter(a=>a.hp>0),enemies=u=>alive().filter(a=>a.team!==u.team),actor=()=>B.units[B.index],names=()=>'Thistle|Ash|Pollen|Juniper|Flint|Hazel|Thorn'.split('|')
+const worldW=()=>(B&&B.W)||1920,floorAt=x=>B.h[clamp(Math.round(x),0,worldW()-1)],alive=()=>B.units.filter(a=>a.hp>0),enemies=u=>u._self?u.hp>0?[u]:[]:alive().filter(a=>a.team!==u.team),actor=()=>B.units[B.index],names=()=>'Thistle|Ash|Pollen|Juniper|Flint|Hazel|Thorn'.split('|')
 // A hero steered by the game (arena rival, replica) carries its own gear, class and skills in u.kit; everyone else uses the save.
+const ARENA_XP=1.25 // every arena fight pays a quarter more EXP than it used to, Time Attack half as much again (see runPrize)
 const kitOf=u=>u?.kit||u?.duo||S,kitHas=(u,n)=>{const k=u?.kit||u?.duo;return k?k.classes.includes(n):hasClass(n)},human=u=>!!u&&!u.npc&&!u.kit
 function unit(i,x,team,npc,boss=false){
  if(duelOn()&&team===1)return rivalUnit(i,x)
@@ -520,7 +521,7 @@ function start(m,s,rule=0){starWheelGone();duoOff();G.querySelector('.path-badge
  newTurn()
 }
 function newTurn(){
- for(const v of B.units)if(v._ult){v._ult=false;v.rage=0}
+ charmEnd();B.clearAt=null;for(const v of B.units){v._prey=null;if(v._ult){v._ult=false;v.rage=0}}
  B.turn++;let nxt=mode===12&&(B.turn===1?B.units[1]:alive().find(a=>a!==actor()))||alive().sort((a,b)=>a.at-b.at)[0];B.index=Math.max(0,B.units.indexOf(nxt))
  let u=actor();u._slow=0;duoOn(u);if(u.poison>0){
  if(u.scorch){
@@ -568,7 +569,13 @@ function newTurn(){
  for(let v of alive())if(v.npc||v===u)v.dir=closest(v).x>=v.x?1:-1
  keys={};controls()
 }
-function closest(u){return enemies(u).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0]}
+// Who a creature goes for. 06l-targets.js may have given it a minion to attack this turn (_prey), or taken its mind (_self).
+function closest(u){
+ if(u._self)return u._ghost||u
+ if(u._prey&&u===actor()){if(u._prey.hp>0&&B.minions.includes(u._prey))return u._prey;u._prey=null}
+ return nearFoe(u)||B.units.find(a=>a._charm&&a.hp>0&&a!==u)
+}
+function nearFoe(u){return alive().filter(a=>a.team!==u.team).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0]}
 function costSkill(i){let sk=skillById(i);if(sk)return sk.stamina;if(move7(i)>=0)return moves7[move7(i)][3];return i<0?0:20}
 function controls(){
  let u=actor(),can=human(u)&&B.state==='ready',label=runOn()?runLabel():duelOn()?duelLabel():B.training?'Training':mode===7?'Storm trail':mode?'Arena':worlds()[world]+' · '+(stage+1)
@@ -600,7 +607,7 @@ function controls(){
     let wy=(B.panY??480)+((e.clientY-r.top)*720/r.height-480)/B.zoom;
     B.markY=wy;aim7(u,wx);launch()
   }
-  el.onpointerdown=e=>{if(!ready()||e.button>0)return;if(move7(B.chosen)>=0||isTargetedSkill(B.chosen)){
+  el.onpointerdown=e=>{if(!ready()||e.button>0)return;if(selfUlt(B.chosen)){overHero(u,...aimSpot(e,el))?aimCancel():launch();return}if(move7(B.chosen)>=0||isTargetedSkill(B.chosen)){
     if(e.pointerType==='touch'){el.setPointerCapture(e.pointerId);B.tap=true;return el.onpointermove(e)}
     return castAt(e)
    }
@@ -703,7 +710,7 @@ onkeydown=e=>{
  if(e.key==='Escape'){if(B){if(B.state==='end')return;if(M.firstChild)M.innerHTML='';else if(!aimBusy()||!aimCancel())pause()}else home();return}
  if(!ready())return
  let k=e.key.toLowerCase();if(k.startsWith('arrow')||k===' ')e.preventDefault();keys[k]=1
- if(e.repeat)return;if(k==='v'){lens=!lens;controls();return}if(k==='m'){if(typeof toggleRadarMode==='function')toggleRadarMode();return}if(k===' '){B.aimWas=aimKeep(actor());B.charge=true;actor().power=10}
+ if(e.repeat)return;if(k==='v'){lens=!lens;controls();return}if(k==='m'){if(typeof toggleRadarMode==='function')toggleRadarMode();return}if(k===' '){if(selfUlt(B.chosen))return launch();B.aimWas=aimKeep(actor());B.charge=true;actor().power=10}
  if(k==='enter'){e.preventDefault();launch()}
  if(k>='1'&&k<='6'&&S.load[+k-1]!==undefined){let i=S.load[+k-1],sk=skillById(i),u=actor();if(!(u.cd[i]>0)&&(sk?.rage?u.rage>=sk.rage:u.sp>=costSkill(i)))choose(i)}
 }
@@ -880,6 +887,7 @@ function triggerHitstop(ms=50){
  B.hitstop=Math.max(B.hitstop||0,clamp(ms,24,85)/1000)
 }
 function damage(v,d,attacker,opts=null){
+ if(isMinion(v))return hurtMinion(v,d,attacker)
  if((duelOn()||mode===4)&&!opts?.isReflect)d*=duelHeat()
  if(attacker===B.units[0]&&v!==attacker&&pathCard('might'))d*=1.3
  if(v.stoneDR>0)d*=.6
@@ -934,6 +942,7 @@ function heal(u,n){if(u.wither>0||!u.npc&&pathCard('thin'))n=Math.max(1,Math.rou
 emit8(20,u.x,u.y-62,215,.9);u.hp=Math.min(u.max,u.hp+n);popNum(u,'heal',Math.round(n))}
 function checkUnitHit(v,px,py){
  if(v.hp<=0)return false
+ if(isMinion(v)){const [x,y]=unitCenter(v);return Math.hypot(px-x,py-y)<=minionSize(v)}
  if(typeof hitEnemyAlpha==='function'){
   let res=hitEnemyAlpha(v,px,py)
   if(res!==null)return res
@@ -944,6 +953,7 @@ function checkUnitHit(v,px,py){
  return dx*dx+dy*dy<=1
 }
 function distToUnitBody(v,px,py){
+ if(isMinion(v)){const [x,y]=unitCenter(v);return Math.max(0,Math.hypot(px-x,py-y)-minionSize(v)*.5)}
  // Heroes: distance to the body's middle line, so a blast at their feet still counts as close
  if(heroGrow(v)>1)return Math.hypot(v.x-px,clamp(py,v.y-v.size*122*heroGrow(v),v.y-v.size*122)-py)
  let [cx,cy]=typeof unitCenter==='function'?unitCenter(v):[v.x,v.y-(v.size||0.4)*116]
@@ -1186,7 +1196,7 @@ function checkEnd(){
  if(B.run)return runCheck()
  if(duelOn())return duelCheck()
  if(B.training){for(const u of B.units)if(u.hp<=0){u.hp=u.type===DUMMY?1:u.max}return false}
- let live=alive()
+ let live=alive();if(!live.some(a=>a.team===0&&!a._ally))live=live.filter(a=>!a._ally) // helpers won over by Mind Control do not fight on without their hero
  if(new Set(live.map(a=>a.team)).size>1)return false
  let win=live.length&&live[0].team===0
 
@@ -1317,6 +1327,7 @@ function step(dt){ if(B.hitstop>0){fxTicks=0;B.hitstop=Math.max(0,B.hitstop-dt);
  for(let a of B.fx){a.x+=a.vx*dt;a.y+=a.vy*dt;if(!a.msg&&!a.ring&&!a.boom&&!a.film)a.vy+=dt*420;a.life-=dt}
  B.fx=B.fx.filter(a=>a.life>0);popsStep(dt);lootStep(dt)
  let u=actor()
+ if(B.state==='wait')waitHurry(u)
  if(B.state==='ready'){
  B.time-=dt
  if(u.npc&&u.type===DUMMY){u.at=1e12;return newTurn()}
@@ -1354,7 +1365,7 @@ function step(dt){ if(B.hitstop>0){fxTicks=0;B.hitstop=Math.max(0,B.hitstop-dt);
  if(p.clusterSplit&&!p.split&&p.vy>-135&&p.age>.13){p.split=true;if(typeof onClusterSplitDrop2==='function')onClusterSplitDrop2(p);let cnt=Math.min(5,3+Math.floor((p.rank||1)/2));for(let c=0;c<cnt;c++){B.shots.push({...p,clusterSplit:false,split:true,vx:p.vx+(c-(cnt-1)/2)*125,vy:p.vy-55,power:p.power*(cnt>4?.39:cnt>3?.43:.48),rad:84,trail:[]})};p.dead=true;break}
  if(p.homing)flyerDodge(u,p)
  p.x+=p.vx*h;p.y+=p.vy*h
- let hitObj=enemies(u).find(v=>v!==p.dodged&&checkUnitHit(v,p.x,p.y))||null;let contact=!!hitObj
+ let hitObj=p.selfUp&&p.vy<0?null:enemies(u).find(v=>v!==p.dodged&&checkUnitHit(v,p.x,p.y))||null;let contact=!!hitObj||minionInWay(u,p)
  if(contact||p.y>=floorAt(p.x)||p.x<0||p.x>worldW()||p.age>6){
  if(!contact&&p.dewSkip&&!p.bounced&&p.y>=floorAt(p.x)&&p.x>12&&p.x<worldW()-12){p.bounced=true;p.vy=-Math.max(210,Math.abs(p.vy)*0.68);p.vx*=0.88;p.y=floorAt(p.x)-8;burst(p.x,p.y,'#7ceeff',14);B.fx.push({ring:56,life:0.32,max:0.32,x:p.x,y:p.y,col:'#7ceeff',vx:0,vy:0});label({x:p.x,y:p.y,size:0.35},'💧 Skip!','#7ceeff');continue}
  if(!contact&&!u.npc&&!p.cardBounce&&p.y>=floorAt(p.x)&&p.x>12&&p.x<worldW()-12&&pathCard('bounce')){p.cardBounce=true;p.vy=-Math.max(230,Math.abs(p.vy)*.66);p.vx*=.9;p.y=floorAt(p.x)-8;spawnSparks(p.x,p.y,'#ffc04a',12,220);chime('tick');continue}
@@ -1391,7 +1402,7 @@ function end(win){
  if(typeof document!=='undefined'&&document.body)document.body.classList.remove('ult-cinema')
  B.state='end';endTrial();$('toast').textContent='';let local=mode===4,fresh=!mode&&stage===S.clears
  const hadBoss=B.units.some(u=>u.npc&&u.boss)
- let stars=win?mode?1+(B.units[0].hp>B.units[0].max*.6)+(B.turns<=5):1:0,first=!mode&&win&&stageFirst(stage),xp=!mode||mode===7?win?stageXp(stage,first):Math.round((60+stage*7.5)*.15):win?Math.round(60+stage*7.5):8,g=goldPay(win?160+stage*5:20),o=0,token=win&&mode?2:0,frag=win&&(mode===5||mode===6||hadBoss)?(mode===6?3:1):0
+ let stars=win?mode?1+(B.units[0].hp>B.units[0].max*.6)+(B.turns<=5):1:0,first=!mode&&win&&stageFirst(stage),xp=!mode||mode===7?win?stageXp(stage,first):Math.round((60+stage*7.5)*.15):Math.round((win?60+stage*7.5:8)*ARENA_XP),g=goldPay(win?160+stage*5:20),o=0,token=win&&mode?2:0,frag=win&&(mode===5||mode===6||hadBoss)?(mode===6?3:1):0
  G.querySelector('.path-badge')?.remove();B.goalsWon=B.riskWon=null
  B.firstWin=first;B.victoryMats={};B.victoryBp=null;B.victoryArrows=null
  B.fateAllowed=!!(win&&!local&&mode);B.starWheel=null // on the map the stars decide, see starPrizes
@@ -1399,7 +1410,7 @@ function end(win){
   missions();if(B.dealt>0)questDid('damage',Math.round(B.dealt));S.g+=g;S.a+=token
   if(win){
    const _hb=(typeof getHarvestBonus==='function'?getHarvestBonus():0)+(B.clover?3:0)
-   const _foes=B.units.filter(u=>u.npc)
+   const _foes=B.units.filter(u=>u.npc&&!u._ally)
    // 1. Per-enemy anatomy & size-scaled drops (NO free material flood!)
    for(const foe of _foes){
     const rolls=rollMonsterDrops(foe.type,!!foe.boss,_hb),find=bookKill(foe.type,rolls,_hb)
@@ -2056,7 +2067,7 @@ let u=actor(),t=time;ctx.save()
    ctx.restore()
   }
  }
- drawDrop2(u);if(typeof drawBiome1Overlay==='function')drawBiome1Overlay(t);if(typeof drawBiome2Overlay==='function')drawBiome2Overlay(t);if(typeof drawBiome3Overlay==='function')drawBiome3Overlay(t);if(typeof drawBiome4Overlay==='function')drawBiome4Overlay(t);if(B.isNight&&typeof drawNightLighting==='function')drawNightLighting(t);drawGroundFire(t);windField(t);if(typeof drawBiome2Glow==='function')drawBiome2Glow(t);if(typeof drawBiome3Glow==='function')drawBiome3Glow(t);if(B.big)bigDraw(t);drawMagic7(u);if(typeof drawDrop2Overlay==='function')drawDrop2Overlay(u);drawPlates(u,t)
+ drawDrop2(u);if(typeof drawBiome1Overlay==='function')drawBiome1Overlay(t);if(typeof drawBiome2Overlay==='function')drawBiome2Overlay(t);if(typeof drawBiome3Overlay==='function')drawBiome3Overlay(t);if(typeof drawBiome4Overlay==='function')drawBiome4Overlay(t);if(B.isNight&&typeof drawNightLighting==='function')drawNightLighting(t);drawGroundFire(t);windField(t);if(typeof drawBiome2Glow==='function')drawBiome2Glow(t);if(typeof drawBiome3Glow==='function')drawBiome3Glow(t);if(B.big)bigDraw(t);drawMagic7(u);if(typeof drawDrop2Overlay==='function')drawDrop2Overlay(u);if(!ultScene())drawPlates(u,t)
  drawAimCancel(u,t);if(B.state==='ready'&&human(u)&&!B.aimOff&&(B.chosen===-1||B.chosen===-2||skillById(B.chosen)?.kind==='shot')){
  targeting(u);let [x,y]=origin(u),a=u.angle*Math.PI/180,v=speed(u)
  let r49=B.chosen===49?(S.skills[49]||1):0,noWind=(B.chosen===49&&r49>=2)||B.chosen===54,grav=B.chosen===11||B.chosen===15?180:(B.chosen===49&&r49>=3?55:B.chosen===49&&r49===2?260:520),wVal=noWind?0:B.wind
@@ -2109,7 +2120,7 @@ let u=actor(),t=time;ctx.save()
  else{const sp=Math.hypot(a.vx||0,a.vy||0),q=Math.min(1,a.life*2.6);fxDot(a.x,a.y,3+Math.min(13,sp*.04)*q,3*q+.6,a.col,Math.atan2(a.vy||0,a.vx||0))};ctx.globalAlpha=1
  }
  if(S.fx)spectacle6(u,t)
- lootDraw(t);drawPops(t)
+ lootDraw(t);if(!B.ultIntro)drawPops(t)
  ctx.restore()
  if(typeof drawScreenPostDrop2==='function')drawScreenPostDrop2()
  if(B.state!=='end'&&B.state!=='ready')numbers()

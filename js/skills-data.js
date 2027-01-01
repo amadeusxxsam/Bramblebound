@@ -94,6 +94,7 @@ const TREE_SLOTS = [
 
 const REG_COSTS = [1, 1, 2, 2, 3];
 const ULT_COSTS = [3, 5, 7];
+const MIND_COSTS = [1, 1, 2, 2, 5]; // the last rank of Mind Control may hold a foe for two turns, so it costs more
 
 function mkSkill(job, slot, name, kind, target, stamina, cd, icon, desc, extra = {}) {
   const layout = TREE_SLOTS[slot];
@@ -115,7 +116,7 @@ function mkSkill(job, slot, name, kind, target, stamina, cd, icon, desc, extra =
     kind,      // 'shot' | 'targeted' | 'instant' | 'passive' | 'ultimate'
     target,    // 'aim' | 'foe' | 'ground' | 'line' | 'all' | 'self' | 'dir'
     maxRank: isUlt ? 3 : 5,
-    spCosts: isUlt ? ULT_COSTS : REG_COSTS,
+    spCosts: extra.costs || (isUlt ? ULT_COSTS : REG_COSTS),
     stamina: isPassive ? 0 : stamina,
     cd: isPassive ? 0 : cd,
     rage: isUlt ? 100 : 0,
@@ -219,7 +220,7 @@ const SKILLS = [
   mkSkill(5, 6,  'Raise Husk',       'instant',  'self',   22, 2, 18, 'Raises a bone beetle for 4 turns: horn up close, soul breath from afar. Rank 3 raises the Horned Husk, whose horn throws foes back, rank 5 the Dread Husk, whose horn also withers.', { legacy: 18 }),
   mkSkill(5, 7,  'Bone Ward',        'instant',  'self',   22, 2, 11, 'Wraps you and your minions in bone armor that reflects incoming damage.', { legacy: 11 }),
   mkSkill(5, 8,  'Dark Pact',        'passive',  'self',   0,  0, 27, 'Passive: Boosts minion HP/damage; minions explode in dark splash damage when killed.'),
-  mkSkill(5, 9,  'Mind Control',     'targeted', 'foe',    30, 3, 9,  'Forces an enemy to fire at their own ally next turn (or self-misfire & lose Rage in 1v1).', { legacy: 9 }),
+  mkSkill(5, 9,  'Mind Control',     'targeted', 'foe',    30, 3, 9,  'On its next turn the enemy fights for you: it uses its own attacks and spells on its friends, and whatever it summons stays on your side. Alone, it strikes itself and loses Rage. Rank 5: 30% chance to control it for 2 turns.', { legacy: 9, costs: MIND_COSTS }),
   mkSkill(5, 10, 'Soul Detonate',    'instant',  'self',   24, 3, 23, 'Sacrifices active minions for heavy dark blasts and restores stamina + Rage.', { legacy: 23 }),
   mkSkill(5, 11, 'Legion of the Hollow','ultimate','self', 0,  6, 18, 'Ultimate (100 Rage): Summons 3 empowered spectral beetles + Bone Ward that immediately volley foes.', { legacy: 18 }),
 ];
